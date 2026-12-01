@@ -16,6 +16,7 @@ src/AntiScam.Blog.Api/secure_backups/
 tools/*
 !tools/analyze_datasets.py
 !tools/fetch_datasets.py
+!tools/evaluate_phiusiil_logistic_regression.py
 !tools/generate-https-certificate.ps1
 !tools/sync-readme-en.ps1
 certs/

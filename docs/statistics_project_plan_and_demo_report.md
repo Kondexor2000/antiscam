@@ -140,7 +140,16 @@ W zbiorze jest 425 powtórzonych wartości `URL`, dlatego sprawdzono wrażliwoś
 
 ### 5. Analiza regresji (W1, W2, U1, U2, U3, U4, K1, K2)
 
-Regresja jest uzasadniona binarną zmienną celu w PhiUSIIL: po przekształceniu etykiety `label=0` w phishing (`1`), a `label=1` w legalny URL (`0`), można modelować prawdopodobieństwo przynależności do klasy phishingowej. W dodatkowym eksperymencie wykonano regresję logistyczną na sześciu cechach liczbowych i binarnych: `URLLength`, `DomainLength`, `NoOfSubDomain`, `IsDomainIP`, `HasObfuscation` i `IsHTTPS`. Zastosowano standaryzację oraz podział trening/test grupowany po domenie, tak aby ta sama domena nie występowała po obu stronach; przy stałym `random_state=42` zbiór testowy liczył 58 572 rekordy, a przecięcie domen wyniosło zero. Na tym pojedynczym podziale accuracy wyniosło 97,87%, precision dla phishingu 99,96%, recall 95,02%, F1 97,43%, a ROC-AUC 99,71%. Macierz pomyłek wskazała 1 241 fałszywie ujemnych i 9 fałszywie dodatnich przewidywań.
+Regresję można odtworzyć skryptem `python tools/evaluate_phiusiil_logistic_regression.py` z katalogu projektu (wymaga `pip install -e ".[analysis]"`). Skrypt działa na [uci_phiusiil_phishing_url.csv](../data/uci_phiusiil_phishing_url.csv), przekształca `label=0` w phishing (`1`), a `label=1` w legalny URL (`0`), i używa sześciu cech: `URLLength`, `DomainLength`, `NoOfSubDomain`, `IsDomainIP`, `HasObfuscation` i `IsHTTPS`. Pipeline standaryzuje cechy, a następnie dopasowuje regresję logistyczną (`solver=lbfgs`, `C=1`, `max_iter=1000`). Podział `GroupShuffleSplit(test_size=0.25, random_state=42)` grupuje po kolumnie `Domain`; w odtworzonym przebiegu zbiór testowy liczył 58 572 rekordy, bez wspólnych domen między podzbiorami. Pełna konfiguracja, hash pliku wejściowego, wersje bibliotek i metryki są zapisywane w `reports/model-evaluation/phiusiil_logistic_regression.json`.
+
+Na tym pojedynczym podziale otrzymano następującą macierz pomyłek, w której klasa phishingowa była klasą pozytywną:
+
+| Rzeczywista klasa \ przewidywanie | Phishing | Legalny URL |
+| --- | ---: | ---: |
+| **Phishing** | 23 678 — TP | 1 241 — FN |
+| **Legalny URL** | 9 — FP | 33 644 — TN |
+
+Dla klasy phishingowej precision wynosi TP/(TP+FP) = 23 678/(23 678+9) ≈ 99,96%, a recall wynosi TP/(TP+FN) = 23 678/(23 678+1 241) ≈ 95,02%. Dla klasy legalnej precision wynosi 33 644/(33 644+1 241) ≈ 96,44%, a recall wynosi 33 644/(33 644+9) ≈ 99,97%. F1 dla phishingu wynosi około 97,43%, accuracy 57 322/58 572 ≈ 97,87%, a ROC-AUC 99,71%. ROC-AUC obliczono z prawdopodobieństw klasy phishingowej, a nie z macierzy pomyłek. Metryki należy interpretować łącznie: 9 legalnych URL-i otrzymało fałszywy alarm, a 1 241 phishingowych nie zostało wykrytych.
 
 Wyniki pokazują, jak przejść od opisu i korelacji do modelu regresyjnego, dobrać binarną zmienną objaśnianą, zinterpretować metryki oraz rozróżnić koszt przeoczenia od kosztu fałszywego alarmu. Nie są jednak dowodem, że podobna jakość wystąpi na nowych domenach, polskich wiadomościach ani w AntiScam. Metryki są wyjątkowo wysokie i pochodzą z jednego historycznego zbioru; cechy `URLLength` i `DomainLength` są silnie skorelowane, co może destabilizować współczynniki i ilorazy szans. Grupowanie po domenie ogranicza jeden rodzaj przecieku, ale nie eliminuje podobieństw źródłowych ani problemów z etykietami. Dlatego regresja służy tu jako przykład analizy na danych publicznych; wiarygodna ocena wymagałaby walidacji zewnętrznej, kalibracji, przedziałów niepewności i audytu cech oraz podziału danych.
 
@@ -266,3 +275,4 @@ Kolejność prac:
 4. Wybrać z góry kilka cech do testów porównawczych i korelacji; raportować wielkości efektu oraz korektę wielokrotnych testów.
 5. Zestawić dostępne raporty roczne CERT i źródła o BLIK, sprawdzając definicje, zakres i porównywalność.
 6. Sformułować wnioski wyłącznie w zakresie danych; oddzielić statystyki zbiorów od aktualnej oceny pojedynczego linku i od historycznych tez o BLIK.
+7. **Ewaluacja i testy regresji dla AI (LLM Evals):** przygotowany automatyczny zestaw testów w [test_llm_evals.py](../tests/integration/test_llm_evals.py) i [evaluate_ai_explain.py](../tools/evaluate_ai_explain.py). Testy offline sprawdzają sprzeczne twierdzenia i redakcję kodów; opcjonalne testy live uruchamiane przez `ANTISCAM_LLM_EVALS=1` weryfikują użycie narzędzia skanera, kontrolę wszystkich URL-i i zgodność statusu po zmianie modelu (np. z `qwen3.5` na nowszy).
