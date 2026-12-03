@@ -17,6 +17,7 @@ tools/*
 !tools/analyze_datasets.py
 !tools/fetch_datasets.py
 !tools/evaluate_phiusiil_logistic_regression.py
+!tools/evaluate_ai_explain.py
 !tools/generate-https-certificate.ps1
 !tools/sync-readme-en.ps1
 certs/

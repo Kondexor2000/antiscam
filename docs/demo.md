@@ -34,6 +34,7 @@ Możesz uruchomić wybraną grupę:
 ```powershell
 python -m pytest tests\unit
 python -m pytest tests\integration
+python -m pytest tests\e2e
 ```
 
 ## Ręczny test API Python
@@ -494,4 +495,108 @@ Pylance działa w edytorze, więc jego diagnostyka nie jest sprawdzana przez `de
 
 ```powershell
 python -c "from antiscam.ai import calculate_risk; print('Import OK:', calculate_risk('test')['status'])"
+```
+
+## Dodatkowe testy niefunkcjonalne
+
+Automatyczne testy wydajności, dostępności, niezawodności i izolacji odpowiedzi znajdują się w
+`tests/integration/test_nonfunctional.py`. Uruchom je poleceniem:
+
+```powershell
+python -m pytest tests/integration/test_nonfunctional.py -v
+```
+
+Kryteria przejścia:
+
+| Wymaganie | Kryterium |
+|---|---|
+| wydajność `/scan` | 95 percentyl czasu odpowiedzi poniżej 1 sekundy przy 30 lokalnych próbkach |
+| równoległość | minimum 24 równoległe wykonania nie zmienia statusów i nie narusza zakresu wyniku 0–100 |
+| niezawodność | 100 kolejnych poprawnych żądań musi zakończyć się statusem HTTP 200 |
+| dostępność | endpointy `/` i `/scan` odpowiadają statusem 200 |
+| odporność | poprawnie przetwarzane są bardzo długie teksty i złośliwe wejścia; błąd nie może ujawnić kodu BLIK |
+| obsługa zależności | niedostępna usługa Ollama dla RAG zwraca HTTP 503 |
+
+Wyniki są lokalne i zależą od sprzętu oraz środowiska. Test obciążenia nie zastępuje osobnego pomiaru
+produkcji; przed wdrożeniem wykonać co najmniej test 100 użytkowników jednoczesnych przez narzędzie
+takie jak `Locust` lub `k6`, z logowaniem liczb sukcesów i czasu P95/P99.
+
+## Testy kompatybilności i dostępności
+
+Testy JSON i HTTP obejmują klienta FastAPI. Dodatkowo przed akceptacją należy sprawdzić ręcznie:
+
+- API z PowerShell 5.1 i PowerShell 7,
+- przeglądarki Chromium, Firefox i Edge dla dowolnego interfejsu użytkownika,
+- widoki desktopowy i mobilny,
+- kontrast, nawigację klawiaturą, etykiety pól i komunikaty błędów,
+- odpowiedzi po zmianie szerokości ekranu i po wyłączeniu JavaScriptu, jeżeli interfejs go używa,
+- zgodność procesu skanowania z UTF-8 i polskimi znakami diakrytycznymi.
+
+Każdy wynik należy odnotować jako `PASS`, `FAIL` lub `BLOCKED` wraz z wersją przeglądarki i ustawieniami
+klienta.
+
+## Testy bezpieczeństwa
+
+Istniejący zestaw `tests/integration/test_penetration.py` sprawdza obfuskację BLIK, typosquatting,
+substytucje znaków, HTML/JS i izolację kolejnych żądań.
+
+```powershell
+python -m pytest tests/integration/test_penetration.py -v
+```
+
+Dodatkowo przed wydaniem należy potwierdzić:
+
+- brak ujawniania kodów BLIK w odpowiedziach, logach i raportach,
+- ograniczenie rozmiaru treści i czasu przetwarzania,
+- walidację JSON i ciała żądania,
+- kontrolę ewentualnych endpointów administracyjnych,
+- zabezpieczenie API przed brakiem limitów zapytań i nadużyciami,
+- ochronę klucza OpenAI i wyjaśnienie użytkownikowi, że tekst może być wysyłany do wskazanego dostawcy,
+- logowanie bez wrażliwego pełnego tekstu wiadomości,
+- aktualność zależności i brak znanych krytycznych podatności.
+
+## Formalne kryteria UAT
+
+Automatyczne scenariusze akceptacyjne znajdują się w
+`tests/integration/test_uat_acceptance.py`. Uruchom je:
+
+```powershell
+python -m pytest tests/integration/test_uat_acceptance.py -v
+```
+
+| ID | Wymaganie biznesowe | Kryterium zaliczenia | Status |
+|---|---|---|---|
+| UAT-01 | Bezpieczna rozmowa nie jest blokowana | HTTP 200 i `LOW RISK` | Do uruchomienia |
+| UAT-02 | Pilna prośba o BLIK jest blokowana | HTTP 200, `HIGH RISK`, wynik co najmniej 80 | Do uruchomienia |
+| UAT-03 | Podejrzany adres jest wykrywany | HTTP 200, `HIGH RISK`, wynik co najmniej 80 | Do uruchomienia |
+| UAT-04 | Raport bezpiecznie redaguje kod | Brak `123456` w powodach i raportach; `blocked_after_scan=true` | Do uruchomienia |
+| UAT-05 | Niepoprawne żądanie jest odrzucane | HTTP 422 dla brakującego pola `text` | Do uruchomienia |
+
+Przed UAT należy zamrozić wersję projektu i skonfigurować środowisko. UAT może zaliczyć system tylko
+po pozytywnym wykonaniu wszystkich krytycznych przypadków UAT-01–UAT-05 przez przedstawiciela użytkownika
+lub właściciela produktu. Każde odchylenie musi mieć datę, właściciela, decyzję o akceptacji ryzyka i
+podpis akceptującego.
+
+## Macierz wymaganie – test – wynik
+
+| Wymaganie | Test | Dowód |
+|---|---|---|
+| F-01 wykrycie BLIK | testy jednostkowe, integracyjne i UAT-02 | pytest i odpowiedź `/scan` |
+| F-02 wykrycie podejrzanych domen | testy linków i UAT-03 | pytest i pole `risky_links` |
+| F-03 redakcja danych | testy regresji i UAT-04 | brak kodu w odpowiedzi |
+| F-04 wyjaśnienie AI | testy `/ai/explain` i dema 17–21 | pole `agent_explanation` |
+| F-05 wyszukiwanie raportów | testy RAG i dema 22–26 | źródła i odpowiedź RAG |
+| NF-01 wydajność `/scan` | `test_scan_response_time_budget` | P95 poniżej 1 sekundy |
+| NF-02 niezawodność | `test_repeated_scan_requests_do_not_fail` | 100/100 odpowiedzi HTTP 200 |
+| NF-03 izolacja żądań | `test_concurrent_scans_are_isolated` | niezależne wyniki żądań |
+| NF-04 dostępność zależności | `test_optional_reports_service_failure_is_503` | HTTP 503 zamiast awarii procesu |
+| SEC-01 bezpieczeństwo wejścia | `test_penetration.py` | obfuskacja i HTML obsłużone bez ujawniania danych |
+
+## Pełne uruchomienie testów i raportu
+
+```powershell
+python -m pytest
+python -m pytest --cov=antiscam --cov-report=term-missing
+python -m pytest tests/integration/test_nonfunctional.py tests/integration/test_uat_acceptance.py -v
+python -m pytest tests/integration/test_penetration.py -v
 ```

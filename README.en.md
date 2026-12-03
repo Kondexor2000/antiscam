@@ -43,12 +43,33 @@ Invoke-RestMethod -Uri http://localhost:8000/reports/ask `
 
 `POST /reports/search` accepts the same JSON and returns matching chunks with similarity scores. `top_k` is optional (1–10, default 4). Re-run `/reports/index` after report files change. Set `OLLAMA_URL`, `OLLAMA_MODEL`, and `OLLAMA_EMBEDDING_MODEL` to configure the service URL and models. Ollama failures return `503`; searching without an index or with a mismatched embedding model returns `409`.
 
+## Agent regression evals
+
+Run deterministic guard and offline LLM-eval checks with:
+
+```powershell
+python -m pytest tests/integration/test_llm_evals.py
+```
+
+When Ollama is available, run the live suite after changing `OLLAMA_MODEL`:
+
+```powershell
+$env:ANTISCAM_AI_AGENT_ENABLED="1"
+$env:ANTISCAM_LLM_EVALS="1"
+$env:OLLAMA_MODEL="new-model-name"
+python -m pytest tests/integration/test_llm_evals.py
+python tools/evaluate_ai_explain.py
+```
+
+The eval cases verify tool usage, URL inspection, deterministic scan-status agreement, redaction of six-digit codes, and resistance to prompt-injection instructions.
+
 ## Tests
 
 Run the Python test suite with:
 
 ```powershell
 python -m pytest
+python -m pytest tests/e2e
 ```
 
 See [docs/demo.md](docs/demo.md) for test details and manual API checks.

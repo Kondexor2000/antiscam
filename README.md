@@ -45,6 +45,31 @@ Invoke-RestMethod -Uri http://localhost:8000/reports/ask `
 
 Opcjonalny agent LangGraph działa wyłącznie w `/ai/explain`; `/scan` zawsze zwraca wynik deterministycznego silnika. Zainstaluj dodatek `python -m pip install -e ".[agent]"`, uruchom lokalną usługę Ollama, pobierz model `ollama pull qwen3.5:4b`, ustaw `ANTISCAM_AI_AGENT_ENABLED=1` i uruchom API. Domyślnym dostawcą jest lokalna Ollama; model i adres usługi można zmienić przez `OLLAMA_MODEL` i `OLLAMA_URL`. Alternatywnie ustaw `ANTISCAM_AI_AGENT_PROVIDER=openai`, `OPENAI_API_KEY` oraz opcjonalnie `ANTISCAM_AI_AGENT_MODEL` (domyślnie `gpt-4o-mini`). Agent używa narzędzia lokalnego skanera i, jeśli wiadomość zawiera URL-e, sprawdza je lokalnymi regułami oraz listą ostrzeżeń CERT Polska. Brak potwierdzonego dopasowania do listy nie oznacza, że domena jest bezpieczna. Jeśli agent jest wyłączony lub dostawca nie odpowiada, raport pozostaje dostępny w trybie deterministycznym.
 
+## Ewaluacja regresji agenta
+
+Testy offline sprawdzają kontrakt odpowiedzi i sprzeczne twierdzenia. Plik można uruchomić bezpośrednio:
+
+```powershell
+python tests/integration/test_llm_evals.py
+```
+
+Testy dymne endpointu `/ai/explain` sprawdzają integrację agenta i fallback bez uruchamiania modelu ani połączeń zewnętrznych:
+
+```powershell
+python -m pytest tests/integration/test_llm_evals.py -k smoke
+```
+
+Domyślnie testy live są pomijane. Aby faktycznie wywołać skonfigurowany model Ollama po zmianie `OLLAMA_MODEL`:
+
+```powershell
+$env:ANTISCAM_AI_AGENT_ENABLED="1"
+$env:ANTISCAM_LLM_EVALS="1"
+$env:OLLAMA_MODEL="nazwa-nowego-modelu"
+python tests/integration/test_llm_evals.py
+```
+
+Evaly wymagają użycia narzędzia skanera, sprawdzenia wszystkich URL-i z wiadomości oraz zgodności statusu z `/scan`. Odpowiedź ujawniająca sześciocyfrowe kody lub sprzeczna z wynikiem skanera jest odrzucana.
+
 Przykładowe żądanie:
 
 ```powershell
@@ -60,6 +85,7 @@ Instrukcje uruchamiania testów i ręcznej weryfikacji API znajdują się w [doc
 
 ```powershell
 python -m pytest
+python -m pytest tests/e2e
 ```
 
 Publiczne zbiory danych do analiz desk research są opisane w [docs/datasets.md](docs/datasets.md). Pobierzesz je do `data/` poleceniem `python tools/fetch_datasets.py` po instalacji dodatku `python -m pip install -e ".[datasets]"`.
