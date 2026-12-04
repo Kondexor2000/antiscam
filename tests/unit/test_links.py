@@ -12,6 +12,10 @@ from antiscam.links import (
     analyze_links_detailed,
 )
 
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
 
 class TestExtractLinks:
     """Test link extraction functionality."""
@@ -169,7 +173,6 @@ class TestAnalyzeLinks:
         assert analysis.safe_links == []
         assert analysis.risky_links == ["https://g00gle.com/login"]
         assert analysis.typosquatting_links == ["https://g00gle.com/login"]
-
 
 class TestExternalWarningLists:
     """Test async external warning-list integration."""

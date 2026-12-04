@@ -54,17 +54,6 @@ i niezawodności.
    zachowanie testów i agentów. Przed wdrożeniem aktualizacji należy ustalić
    wersje zależności, odtworzyć model w docelowym środowisku i ponownie
    uruchomić pełny zestaw testów oraz testy live LLM.
-5. **Niezgodność testu asynchronicznego z backendem Trio.** W późniejszej
-   próbie `tests/unit/test_links.py::TestExternalWarningLists::test_check_external_warning_lists_with_injected_fetcher`
-   zawiódł dla backendu `[trio]`. Test jest oznaczony `@pytest.mark.anyio`,
-   a `check_external_warning_lists` w `antiscam/links.py` używa
-   `asyncio.gather`, który wymaga backendu asyncio. W zgłoszonym środowisku
-   były zainstalowane AnyIO 4.12.1 i Trio 0.35.0; `requirements-dev.txt` nie
-   przypina tych pakietów, więc dostępne backendy mogą zależeć od środowiska.
-   Nie ustalono, która konkretna instalacja lub aktualizacja ujawniła problem.
-   Przed uruchamianiem CI na GitHubie należy albo jawnie ograniczyć ten test do
-   asyncio, albo dostosować implementację do obsługi Trio, a następnie ponownie
-   uruchomić testy w środowisku CI.
 
 ## Wniosek
 
