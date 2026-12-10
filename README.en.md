@@ -74,7 +74,7 @@ python -m pytest tests/e2e
 
 See [docs/demo.md](docs/demo.md) for test details and manual API checks.
 
-To explore CSV datasets in `data/`, install the optional analysis dependency with `python -m pip install -e ".[analysis]"` and run `python tools/analyze_datasets.py`. Reports are written to `reports/data-analysis/`.
+Download the three UCI datasets with `python tools/fetch_datasets.py`. To also download twelve additional email and URL corpora, install the optional dataset dependency and run `python tools/fetch_datasets.py --include-12-sources`. The raw files are stored locally under `data/`. To explore all CSVs recursively, install `python -m pip install -e ".[analysis]"` and run `python tools/analyze_datasets.py`; reports are written to `reports/data-analysis/`.
 
 ## Docker and CI
 
@@ -84,3 +84,5 @@ docker run --rm -p 8000:8000 antiscam-api
 ```
 
 The Jenkins pipeline is in `ci/python/Jenkinsfile`.
+
+Report tables and spam-labeled SMS examples can be imported into PostgreSQL database `antiscamdb` with `python tools/import_reports_postgres.py` (install `python -m pip install -e ".[database]"` and set `ANTISCAM_DATABASE_URL`). `GET /messages/suspicious` exposes paginated UCI SMS examples with `/scan` results; `GET /messages/suspicious/{id}/explain` uses the `/ai/explain` flow for one selected example. See [docs/datasets.md](docs/datasets.md) for setup details.

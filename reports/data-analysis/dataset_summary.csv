@@ -1,4 +1,16 @@
 dataset,rows,columns,duplicate_rows,missing_cells,missing_percentage,target_column,content_column,content_length_mean,content_length_median,content_length_max
+ceas_08.csv,39154,7,0,490,0.18,label,body,1571.08,570.0,143996.0
+edgephish_balanced_urls.csv,340000,2,277,0,0.0,label,url,79.51,66.0,2337.0
+enron.csv,29767,3,0,198,0.22,label,body,1464.62,694.0,228353.0
+ling.csv,2859,3,0,62,0.72,label,body,3222.32,2026.0,28649.0
+nazario.csv,1565,7,0,101,0.92,label,body,4730.03,720.0,4599644.0
+nazario_5.csv,3065,7,0,168,0.78,label,body,3545.32,865.0,4599644.0
+nigerian_5.csv,6331,7,0,2288,5.16,label,body,2727.93,2031.0,791490.0
+nigerian_fraud.csv,3332,7,0,2176,9.33,label,body,2644.38,2547.0,124969.0
+spamassassin.csv,5809,7,0,227,0.56,label,body,2406.5,1084.0,299201.0
+trec_05.csv,55990,7,102,7932,2.02,label,body,1785.81,655.0,2011050.0
+trec_06.csv,16457,7,3,1832,1.59,label,body,2385.9,822.0,2553211.0
+trec_07.csv,53757,7,0,797,0.21,label,body,1700.94,927.0,671955.0
 uci_phishing_websites.csv,11055,31,5206,0,0.0,result,,,,
 uci_phiusiil_phishing_url.csv,235795,55,0,0,0.0,label,URL,35.37,28.0,6097.0
 uci_sms_spam_collection.csv,5572,2,403,0,0.0,label,text,80.49,62.0,910.0

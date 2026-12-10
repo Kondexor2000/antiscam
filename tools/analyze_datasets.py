@@ -7,6 +7,7 @@ Requires: pip install -e ".[analysis]"
 from __future__ import annotations
 
 import argparse
+import csv
 from pathlib import Path
 
 import pandas as pd
@@ -15,12 +16,27 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
 OUTPUT_DIR = ROOT / "reports" / "data-analysis"
-TARGET_COLUMNS = ("label", "result", "class", "target")
-CONTENT_COLUMNS = ("text", "message", "sms", "url")
+TARGET_COLUMNS = (
+    "label",
+    "result",
+    "class",
+    "target",
+    "email type",
+    "email_type",
+    "spam label",
+    "smishing label",
+)
+CONTENT_COLUMNS = ("text", "message", "sms", "url", "email text", "body")
 
 
 def analyze_dataset(csv_path: Path) -> tuple[dict[str, object], pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    frame = pd.read_csv(csv_path, low_memory=False)
+    try:
+        frame = pd.read_csv(csv_path, low_memory=False)
+    except pd.errors.ParserError:
+        # Some email corpora have individual message bodies larger than the C
+        # parser's field buffer. Retry with Python's CSV parser and a larger cap.
+        csv.field_size_limit(2**31 - 1)
+        frame = pd.read_csv(csv_path, engine="python")
     row_count = len(frame)
     missing_counts = frame.isna().sum()
     missing_percentage = missing_counts / row_count * 100 if row_count else missing_counts * 0
@@ -130,7 +146,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    csv_files = sorted(args.data_dir.glob("*.csv"))
+    csv_files = sorted(args.data_dir.rglob("*.csv"))
     if not csv_files:
         raise FileNotFoundError(f"No CSV files found in {args.data_dir}")
 

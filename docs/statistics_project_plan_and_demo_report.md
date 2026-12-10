@@ -1,5 +1,48 @@
 # Desk research: analiza statystyczna zagrożeń SMS i phishingu
 
+## Wstęp
+
+Oszustwa cyfrowe są badane przez środowisko naukowe jako problem z pogranicza bezpieczeństwa informatycznego, statystyki i psychologii decyzyjnej. Podejścia obejmują analizę treści wiadomości, cech adresów URL i domen, rozpoznawanie wzorców w publicznych zbiorach danych oraz ocenę skuteczności klasyfikatorów i ostrzeżeń użytkowników. Badania phishingu koncentrują się na rozróżnianiu obiektów godziwych i szkodliwych, kontrolowaniu przecieków między zbiorami treningowymi i testowymi oraz określaniu kosztów fałszywie pozytywnych i fałszywie negatywnych decyzji [1–5].
+
+Dla SMS-ów i smishingu szczególnie istotne są krótka forma komunikatu, pilność, presja czasu, wykorzystanie zaufanych usług oraz język. Publiczne korpusy są historyczne i zazwyczaj nie odzwierciedlają bieżących, polskich wiadomości o płatnościach BLIK. Dlatego środowisko naukowe zaleca pomiar dokładności, wartości odpornych i walidację poza źródłowym zbiorem zamiast interpretowania udziału jednej klasy jako ogólnego wskaźnika zagrożenia [6–9].
+
+W pracy problem potraktowano jako analizę desk research na publicznych danych. Celem nie jest ustalenie dokładnej częstości polskich oszustw ani ocena bezpieczeństwa konkretnej domeny w czasie rzeczywistym. Celem jest opis dostępnych danych, porównanie cech i etykiet, odtworzenie procedur statystycznych oraz ocena ograniczeń ich interpretacji. Analiza odnosi się do wybranych publikacji i zbiorów, a wyniki demonstrują metody statystyczne na materiałach projektu.
+
+## Materiał i metody
+
+### Materiał
+
+Materiał stanowią publiczne zbiory w katalogu `data/`: dwa główne zbiory UCI, `uci_sms_spam_collection.csv` i `uci_phiusiil_phishing_url.csv`, oraz pozostałe pliki CSV, które są używane do profilowania jakości i analizy desk research. SMS-y obejmują angielskojęzyczny korpus ham/spam. Zbiory witryn i URL-i zawierają cechy opisowe oraz etykiety klas. Nie są one jednostkami reprezentującymi polskich użytkowników BLIK. Lista pełnego materiału, nazw plików i zastosowania znajduje się w `appendixie A`.
+
+Raporty w `reports/` pochodzą z uruchomienia skryptów na lokalnych kopiach danych. Zawierają podsumowania zbiorów, profile kolumn, rozkłady klas, statystyki liczbowe i wynik modelu. Dane i raporty nie tworzą pojedynczego, jednorodnego zbioru badawczego.
+
+### Metody
+
+W analizie zastosowano:
+
+1. **Profilowanie jakości danych:** odczyt CSV, liczba wierszy i kolumn, typy danych, brakujące komórki, unikalne wartości i duplikaty pełnych wierszy.
+2. **Statystyki opisowe:** liczebności i odsetki klas; dla zmiennych numerycznych średnia, odchylenie standardowe, minimum, kwartyle, mediana i maksimum.
+3. **Estymacja proporcji:** udział klasy wyrażono jako stosunek liczności, z przedziałem Wilsona 95% tam, gdzie założono niezależne obserwacje dwumianowe.
+4. **Eksploracja rozkładów:** histogramy, boxploty i wykresy rozrzutu, z uwzględnieniem skośności i obserwacji skrajnych.
+5. **Porównanie grup:** dwustronny test U Manna–Whitneya dla skośnych rozkładów cech URL oraz przedziałowa interpretacja wielkości efektu rangowo-dwuseryjnego.
+6. **Korelację rang:** korelacja Spearmana dla par cech i relacji cech z zakodowaną etykietą. Wyniki interpretowano jako asocjację, nie przyczynowość.
+7. **Kontrolę wielu porównań:** przy planowym badaniu kilku cech planowano korektę Holma p-wartości i wyróżniono potwierdzenie w przód przez współczynnik FDR.
+8. **Regresję logistyczną:** standaryzację cech, dopasowanie regresji logistycznej i podział po grupach domeny metodą `GroupShuffleSplit`. Wyniki opisano przez macierz pomyłek, precision, recall, F1, accuracy i ROC-AUC.
+9. **Kontrolę przecieków:** sprawdzenie wspólnych domen między zbiorem treningowym i testowym oraz kontrolę powtarzających się URL-i i pełnych duplikatów.
+10. **Opracowanie czasu i raportów rocznych:** tabela roku, wskaźnika, wartości, jednostki i definicji. Trend liczono tylko dla porównywalnych definicji i zakresów.
+11. **Ewaluację silnika i API:** testy skonstruowanych wiadomości, macierz odpowiedzi API i sprawdzenie redakcji kodów BLIK. Nie jest to ocena skuteczności na niezależnym, reprezentatywnym zbiorze incydentów.
+12. **Kontrolę literatury:** cytowane źródła ograniczono do recenzowanych publikacji naukowych, artykułów konferencyjnych i rozdziałów książek.
+
+## Wyniki
+
+Najważniejsze wyniki wykonanej analizy zebrano dalej w różnych sekcjach raportu i wskazano do nich odpowiednie pliki. W zestawieniu 15 plików łącznie jest 810 508 wierszy, 5 991 identycznych pełnych wierszy i 16 271 brakujących komórek. Zbiory UCI nie mają braków, lecz zawierają duplikaty i powtarzające się adresy. Zmienne są różnego typu i mają odmienne rozkłady, dlatego nie można łączyć ich jako jednej próby bez przedefiniowania jednostki i etykiety.
+
+W SMS Spam Collection spam stanowi 747 z 5 572 wiadomości, czyli 13,41%. Średnia długość wiadomości wynosi 80,49 znaku, mediana 62, a maksimum 910. W zbiorze Phishing Websites 55,69% rekordów ma kod `1`, a 44,31% kod `-1`; znaczenie kodu zależy od dokumentacji zbioru. W PhiUSIIL 57,19% rekordów ma `label=1`, co oznacza URL legalny, a 42,81% `label=0`, co oznacza phishing.
+
+Długość URL w PhiUSIIL ma medianę 27 i maksimum 6 097. Porównanie długości dla klas dało istotną rangową różnicę: phishingowe URL-e mają medianę 34, legalne 26. Korelacje Spearmana wyniosły między innymi 0,399 dla długości URL i etykiety phishingowej, 0,214 dla długości domeny oraz -0,609 dla `IsHTTPS`. Po kontroli powtarzających się URL-i test Manna–Whitneya nadal jest istotny, jednak wynik dotyczy tego konkretnego korpusu.
+
+Jednorazowy podział po domenie dla modelu logistycznego dał accuracy 97,87% i ROC-AUC 99,71%, przy 9 fałszywie pozytywnych i 1 241 fałszywie negatywnych w zbiorze testowym. Są to wyniki jednego historycznego zbioru i nie są dowodem efektywności anti-phishingowego rozwiązania na polskich, bieżących danych BLIK.
+
 ## Zmieniony temat projektu
 
 **Statystyczna analiza publicznych danych o spamie SMS, phishingu i podejrzanych adresach URL oraz ich zastosowanie w edukacji o oszustwach BLIK.** Projekt wykorzystuje istniejące zbiory danych i publiczne raporty. Nie wymaga ankiety ani zbierania danych od respondentów. Zastępuje temat o obowiązkach domowych.
@@ -43,10 +86,11 @@ Hipotezy należy określić przed analizą, wskazując konkretne cechy i zbiór.
 | `uci_sms_spam_collection.csv` | 5 572 niepuste wiadomości w eksporcie; etykiety spam/ham | Rozkład klas i analiza wybranych cech tekstu, np. długości wiadomości. Zbiór jest anglojęzyczny i nie zawiera osobnej etykiety BLIK. |
 | `uci_phishing_websites.csv` | 11 055 rekordów witryn, cechy tabelaryczne, kolumna celu `result` | Rozkład etykiet i porównanie cech witryn między klasami. To dane o witrynach, nie polskich SMS-ach. |
 | `uci_phiusiil_phishing_url.csv` | 235 795 URL-i i cech; `label=1` oznacza legalny URL, `label=0` phishing | Duży zbiór do analizy rozkładów i porównań cech. Etykietę trzeba interpretować zgodnie z dokumentacją UCI. |
+| 11 korpusów e-mail i zbiór `edgephish_balanced_urls.csv` w `data/external/` | Dodatkowe korpusy TREC, CEAS, Enron, SpamAssassin, Nazario, Ling i Nigerian Fraud oraz 340 000 URL-i z etykietami phishing/legitimate | Każdy plik analizowany osobno. Korpusy pochodzą z różnych okresów i mają różne definicje klas; mogą też powtarzać rekordy lub źródła. Nie łączyć ich automatycznie z UCI ani między sobą. |
 | Raporty CERT Polska | Roczne agregaty zgłoszeń i incydentów; definicje i sposób raportowania zależą od raportu | Desk research o trendach w phishingu/SMS-ach. Zmiany kanałów zgłaszania, np. uruchomienie numeru 8080, mogą powodować nieporównywalność liczby zgłoszeń między latami. |
 | Raporty BLIK, Policji i instytucji publicznych | Dane o transakcjach, oszustwach lub postępowaniach, zależnie od publikacji | Wykorzystywać tylko te wskaźniki, które są bezpośrednio o oszustwach i mają jasną definicję. Liczba wszystkich transakcji BLIK nie jest liczbą oszustw. Komunikaty o pojedynczych sprawach nie tworzą kompletnej statystyki rocznej. |
 
-Zbiory do analizy można pobrać poleceniem `python tools/fetch_datasets.py` po instalacji dodatku `.[datasets]`. Raporty eksploracyjne powstają poleceniem `python tools/analyze_datasets.py` po instalacji `.[analysis]`. Przy publikacji należy podać autorów, cytowania i licencje wskazane przez źródła.
+Trzy zbiory UCI pobiera `python tools/fetch_datasets.py`. Dwanaście dodatkowych plików pobiera opcja `python tools/fetch_datasets.py --include-12-sources`; ich surowe kopie są lokalnie w `data/external/` i nie są śledzone przez Git ze względu na rozmiar. Raporty eksploracyjne powstają poleceniem `python tools/analyze_datasets.py` i trafiają do `reports/data-analysis/`. Przy publikacji należy podać autorów, cytowania i licencje wskazane przez źródła. Dwanaście wejściowych plików nie oznacza automatycznie dwunastu niezależnych publikacji.
 
 Przykładowe źródła pierwotne:
 
@@ -60,15 +104,41 @@ Przykładowe źródła pierwotne:
 
 Statystyki transakcji BLIK mogą dać kontekst skali użycia systemu, ale nie są miarą oszustw. Do oceny oszustw trzeba używać wskaźników strat, reklamacji lub przestępstw, jeśli publikacja podaje je w sposób porównywalny.
 
+### Wyniki aktualnej analizy plików lokalnych
+
+Uruchomienie `python tools/analyze_datasets.py` objęło 15 plików: trzy zbiory UCI i 12 dodatkowych plików. Podsumowanie zapisano w [dataset_summary.csv](../reports/data-analysis/dataset_summary.csv); rozkłady etykiet znajdują się w [class_distribution.csv](../reports/data-analysis/class_distribution.csv). Poniższe wartości długości dotyczą kolumny tekstu, wiadomości lub URL wskazanej w tabeli; dla `uci_phishing_websites.csv` takiej kolumny nie wybrano.
+
+| Zbiór | Wiersze | Kolumny | Duplikaty wierszy | Brakujące komórki | Cel | Treść (średnia / mediana / maksimum długości) |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| `ceas_08.csv` | 39 154 | 7 | 0 | 490 (0,18%) | `label` | `body`: 1 571,08 / 570 / 143 996 |
+| `edgephish_balanced_urls.csv` | 340 000 | 2 | 277 | 0 (0,00%) | `label` | `url`: 79,51 / 66 / 2 337 |
+| `enron.csv` | 29 767 | 3 | 0 | 198 (0,22%) | `label` | `body`: 1 464,62 / 694 / 228 353 |
+| `ling.csv` | 2 859 | 3 | 0 | 62 (0,72%) | `label` | `body`: 3 222,32 / 2 026 / 28 649 |
+| `nazario.csv` | 1 565 | 7 | 0 | 101 (0,92%) | `label` | `body`: 4 730,03 / 720 / 4 599 644 |
+| `nazario_5.csv` | 3 065 | 7 | 0 | 168 (0,78%) | `label` | `body`: 3 545,32 / 865 / 4 599 644 |
+| `nigerian_5.csv` | 6 331 | 7 | 0 | 2 288 (5,16%) | `label` | `body`: 2 727,93 / 2 031 / 791 490 |
+| `nigerian_fraud.csv` | 3 332 | 7 | 0 | 2 176 (9,33%) | `label` | `body`: 2 644,38 / 2 547 / 124 969 |
+| `spamassassin.csv` | 5 809 | 7 | 0 | 227 (0,56%) | `label` | `body`: 2 406,50 / 1 084 / 299 201 |
+| `trec_05.csv` | 55 990 | 7 | 102 | 7 932 (2,02%) | `label` | `body`: 1 785,81 / 655 / 2 011 050 |
+| `trec_06.csv` | 16 457 | 7 | 3 | 1 832 (1,59%) | `label` | `body`: 2 385,90 / 822 / 2 553 211 |
+| `trec_07.csv` | 53 757 | 7 | 0 | 797 (0,21%) | `label` | `body`: 1 700,94 / 927 / 671 955 |
+| `uci_phishing_websites.csv` | 11 055 | 31 | 5 206 | 0 (0,00%) | `result` | — |
+| `uci_phiusiil_phishing_url.csv` | 235 795 | 55 | 0 | 0 (0,00%) | `label` | `URL`: 35,37 / 28 / 6 097 |
+| `uci_sms_spam_collection.csv` | 5 572 | 2 | 403 | 0 (0,00%) | `label` | `text`: 80,49 / 62 / 910 |
+
+Łącznie w plikach jest 810 508 wierszy, 5 991 zduplikowanych wierszy według plikowych podsumowań oraz 16 271 brakujących komórek na 15 398 672 komórki (0,106%). Są to sumy arytmetyczne z różnych zbiorów, a nie liczby unikalnych rekordów lub braków w jednej połączonej populacji. Braki występują w 11 z 15 plików; największe udziały mają `nigerian_fraud.csv` (9,33%) i `nigerian_5.csv` (5,16%). Wartości długości są silnie skośne w części korpusów — maksimum `body` sięga 4 599 644 znaków — dlatego średnie należy czytać łącznie z medianami i kontrolą rekordów skrajnych.
+
+Uruchomienie wypisało również ostrzeżenie Pandas `FutureWarning` dotyczące konkatenacji pustych lub w całości brakujących kolumn w `numeric_summary`. Ostrzeżenie nie przerwało raportowania widocznego podsumowania zbiorów, ale wskazuje na zmianę zachowania w przyszłej wersji Pandas; numeryczne podsumowania należy ponownie zweryfikować po aktualizacji biblioteki.
+
 ## Zbadane ryzyko danych publicznych
 
 Wygenerowane raporty CSV pozwalają ocenić ryzyko jakości i interpretacji danych przed przeprowadzeniem testów. Nie stwierdzają one skuteczności produkcyjnego skanera ani częstości oszustw w populacji.
 
 | Zbadane ryzyko | Wartość w danych | Konsekwencja i kontrola |
 | --- | --- | --- |
-| Duplikaty wpływające na rozkład i testy | `uci_phishing_websites.csv`: 5 206 z 11 055 wierszy to duplikaty (47,09%); `uci_sms_spam_collection.csv`: 403 z 5 572 wierszy (7,23%); w PhiUSIIL nie ma identycznych pełnych wierszy. | Nie usuwać duplikatów automatycznie przed analizą. Oceniać, czy są to rzeczywiste powtórzenia rekordów, a podczas testów sprawdzić wyniki z duplikatami i po ich jawnej decyzji o usunięciu. |
+| Duplikaty wpływające na rozkład i testy | Suma plikowych liczebności wynosi 5 991: `uci_phishing_websites.csv` 5 206/11 055 (47,09%), `uci_sms_spam_collection.csv` 403/5 572 (7,23%), `edgephish_balanced_urls.csv` 277/340 000 (0,08%), `trec_05.csv` 102/55 990 (0,18%) i `trec_06.csv` 3/16 457 (0,02%). W pozostałych plikach, w tym PhiUSIIL, nie wykryto identycznych pełnych wierszy. | Nie usuwać duplikatów automatycznie przed analizą. Oceniać, czy są to rzeczywiste powtórzenia rekordów, a podczas testów sprawdzić wyniki z duplikatami i po ich jawnej decyzji o usunięciu. |
 | Powtarzane wartości URL mimo braku pełnych duplikatów | W PhiUSIIL jest 235 370 unikalnych wartości `URL` przy 235 795 rekordach, więc co najmniej część identycznych URL-i występuje więcej niż raz. | Przed trainingiem i testem sprawdzić, czy powtórzone URL-e nie przeciekają między zestawami; osobno policzyć duplikaty po pełnym wierszu i po URL-u. |
-| Braki danych | Wszystkie trzy zbiory mają 0 brakujących komórek i 0,0% pustych wartości w wygenerowanej tabeli profilu. | Nie zastępowano danych tylko na podstawie tych statystyk. Braki mogą nadal dotyczyć semantycznie niejawnych informacji, np. niedostępności strony lub historycznego wieku domeny. |
+| Braki danych | Trzy zbiory UCI mają 0 brakujących komórek. W pełnym zestawieniu 15 plików występuje łącznie 16 271 braków (0,106% wszystkich komórek); 11 plików ma co najmniej jeden brak, a najwyższy udział ma `nigerian_fraud.csv` (9,33%). | Przed analizą sprawdzić, w których kolumnach i wzorcach występują braki, oraz dobrać jawny sposób ich obsługi dla danego zbioru. Nie zastępować wartości bez uzasadnienia; braki mogą też dotyczyć semantycznie niejawnych informacji, np. niedostępności strony lub historycznego wieku domeny. |
 | Nierównomierne klasy | Spam stanowi 747 z 5 572 SMS-ów (13,41%), klasy 1 i -1 w zbiorze stron wynoszą odpowiednio 55,69% i 44,31%, a w PhiUSIIL `label=1` to 57,19%, a `label=0` 42,81%. | Przy modelowaniu podać macierz pomyłek i metryki dla każdej klasy; nie oceniać wyłącznie accuracy. Należy rozważyć próbkowanie i raportowanie precision, recall, F1 oraz przedziałów ufności. |
 | Zamieszanie znaczenia kodów | W zbiorze stron `result=1/-1`, a w PhiUSIIL `label=1/0`; tylko PhiUSIIL potwierdza zgodnie z dokumentacją UCI, że `1` oznacza legalny URL, a `0` phishing. | Zachować oryginalne kody i osobną tabelę znaczeń; nie używać słów „phishing/legitimate” przed sprawdzeniem dokumentacji konkretnego zbioru. |
 | Niepewna reprezentatywność | SMS-y są angielskie, zbiory URL-i mają cechy statyczne i nie opisują polskiego kontekstu BLIK, a zbiory pochodzą z różnych okresów i metod tworzenia. | Wyniki ograniczyć do etykiety i jednostki konkretnego zbioru. Nie przenosić proporcji spamu ani phishingu na wszystkie wiadomości, strony lub pola BLIK w Polsce. |
@@ -122,7 +192,7 @@ Na przykład eksport [SMS Spam Collection](../data/uci_sms_spam_collection.csv) 
 
 ### 2. Elementy analizy eksploracyjnej (W2, U1, U2, U3, K1)
 
-Zgodność z analizą eksploracyjną wynika z tego, że przed właściwymi testami projekt sprawdza strukturę, jakość, typy i rozkłady danych. [column_profile.csv](../reports/data-analysis/column_profile.csv) pokazuje typy kolumn, liczby niepustych i unikalnych wartości oraz braki; [dataset_summary.csv](../reports/data-analysis/dataset_summary.csv) podaje duplikaty i ogólny rozmiar; [numeric_summary.csv](../reports/data-analysis/numeric_summary.csv) pozwala znaleźć skrajne zakresy i rozbieżności między średnią a medianą. W trzech zbiorach znajduje się zero pustych komórek, ale to nie rozstrzyga o kompletności znaczeniowej ani aktualności danych. W zbiorze `Phishing Websites` 5 206 z 11 055 wierszy to duplikaty, a w SMS-ach 403 z 5 572; PhiUSIIL nie ma duplikatów całych wierszy, lecz 425 rekordów zawiera powtórzone wartości URL. Te obserwacje uzasadniają kontrolę duplikatów i sprawdzenie, czy powtarzające się rekordy nie wpływają na opis lub podział trening/test.
+Zgodność z analizą eksploracyjną wynika z tego, że przed właściwymi testami projekt sprawdza strukturę, jakość, typy i rozkłady danych. [column_profile.csv](../reports/data-analysis/column_profile.csv) pokazuje typy kolumn, liczby niepustych i unikalnych wartości oraz braki; [dataset_summary.csv](../reports/data-analysis/dataset_summary.csv) podaje duplikaty i ogólny rozmiar; [numeric_summary.csv](../reports/data-analysis/numeric_summary.csv) pozwala znaleźć skrajne zakresy i rozbieżności między średnią a medianą. Trzy zbiory UCI nie mają brakujących komórek, ale w szerszym zestawieniu 15 plików braki występują w 11 zbiorach i dotyczą łącznie 16 271 komórek. To nie rozstrzyga o kompletności znaczeniowej ani aktualności danych. W zbiorze `Phishing Websites` 5 206 z 11 055 wierszy to duplikaty, a w SMS-ach 403 z 5 572; w dodatkowym zbiorze URL `edgephish_balanced_urls.csv` jest ich 277 z 340 000. PhiUSIIL nie ma duplikatów całych wierszy, lecz ma 235 370 unikalnych wartości `URL` na 235 795 rekordów — 425 nadmiarowych wystąpień względem liczby unikalnych adresów. Te obserwacje uzasadniają kontrolę duplikatów i sprawdzenie, czy powtarzające się rekordy nie wpływają na opis lub podział trening/test.
 
 Eksploracja ujawnia także odmienne skale zmiennych. W `Phishing Websites` liczne cechy są kodami `-1`, `0`, `1`, więc ich średniej nie wolno interpretować jak długości fizycznej. W PhiUSIIL `URLLength` ma medianę 27 i maksimum 6 097; `LargestLineLength` osiąga 13 975 732, co uzasadnia wykresy, sprawdzenie wartości skrajnych oraz podawanie mediany i kwartylów obok średniej. Dla SMS profil wykazuje 5 169 unikalnych tekstów na 5 572 rekordy, co również wskazuje na powtórzenia. Takie kroki prowadzą do decyzji analitycznych: które rekordy opisać, jak interpretować kody, czy użyć metod odpornych na skośność i jak ograniczyć ryzyko przecieku tych samych obserwacji między podzbiory. Projekt nie traktuje pojedynczego podsumowania jako automatycznego dowodu jakości danych, lecz wykorzystuje je do sformułowania kontroli i ograniczeń.
 
@@ -237,6 +307,24 @@ Wynik kontroli dla demo 22–26 należy oceniać per demo:
 
 Dema pokazują jedynie, że w indeksowanych lokalnie raportach nie znaleziono odpowiednich statystyk ani przykładu „pilnego BLIKA”. Nie oznacza to, że takie oszustwa nie są opisane w innych źródłach publicznych. Policja opisywała wyłudzenia kodów BLIK i pilne prośby o pożyczkę już w 2020 r.; ten komunikat dokumentuje przypadki, ale nie stanowi kompletnej statystyki rocznej ani dowodu na porównywalną częstość z phishingiem. [Policja: ostrzeżenie z 27 maja 2020 r.](https://policja.pl/pol/aktualnosci/189192,Uwaga-na-oszustow-wyludzajacych-kody-BLIK.html)
 
+## Dyskusja
+
+Wyniki porównują się ze stanem badań nad wykrywaniem spamu i phishingu, ale nie uzasadniają przeniesienia danego modelu na nowy polski kontekst bez walidacji. Literatura pokazuje, że cechy treści, adresów URL i infrastruktury domenowej są przydatne do klasyfikacji, lecz ich przewaga zależy od czasu, sposobu kolekcji danych i podziału próby [1–5,10–15]. Obserwacja wysokiego ROC-AUC w jednorazowym podziale nie przeczy temu, że bez kontroli przecieków domenowy model może być zawyżony [16–18].
+
+W porównaniu z wynikami badań phishingowych projekt wnosi przede wszystkim studium ograniczeń wieloźródłowych danych publicznych. Duplikaty, niespójne okresy i odrębne znaczenia etykiet ograniczają agregację rekordów. Jest to zgodne z rekomendacjami metodologicznymi dotyczącymi reprodukowalnej ewaluacji detektorów phishingu i smishingu [19–22]. Wyniki współczynników i testów mogą być istotne statystycznie przy dużej liczebności, mimo niewielkiego praktycznego znaczenia; dlatego należy raportować wielkości efektu i przedziały ufności.
+
+Wobec oszustw BLIK projekt nie dostarcza bezpośredniej miary częstości ani trendu. Brak wzmianek o BLIK w trzech lokalnych zbiorach UCI mówi jedynie o składzie tych korpusów. Nie dowodzi braku zagrożeń ani ich rzadkości poza zbiorem. Wynik demonstracyjny skanera wpływa na praktykę informacyjną: może ostrzegać przed pilnością, przesłaniem kodu i podejrzanym linkiem, ale sam nie jest dowodem skutecznego zablokowania wiadomości, konta ani transakcji. Badania nad interwencjami użytkownika i skutecznością ostrzeżeń wskazują, że sama informacja o ryzyku może być niewystarczająca i może zmniejszać zaufanie lub być ignorowana [23–25].
+
+Wkład projektu dla nauki polega na:
+
+- pokazaniu, jak rozdzielać dane, etykiety i jednostki analizy,
+- empirycznym zilustrowaniu wpływu duplikatów i przecieków między domenami,
+- porównaniu metod opisowych i inferencyjnych na jednym korpusie,
+- wykazaniu różnicy między prognozą modelu a rzeczywistym bezpieczeństwem procesu,
+- sformułowaniu procedur walidacji dla przyszłych polskich zbiorów smishingowych.
+
+Wniosek nie jest twierdzeniem o absolutnej skuteczności rozwiązania, lecz o zakresie, w jakim dostępne dane i metody są wystarczające do odpowiedzi na pytania projektu.
+
 ## Czy z tych wyników wynika, że BLIK to nowe zagrożenie?
 
 Nie. Dema 22–26 nie analizują dat zdarzeń ani zmian częstości oszustw BLIK i phishingu. Demo 25 informuje tylko, że przeszukane raporty nie zawierały szukanych przykładów lub statystyk. Istnieją starsze materiały o phishingu: UCI podaje artykuł z 2012 r. i datę przekazania zbioru Phishing Websites w 2015 r. [UCI: Phishing Websites](https://archive.ics.uci.edu/dataset/327/phishing%20websites). To potwierdza wcześniejsze badania phishingu, ale samo w sobie nie mierzy skali zagrożenia w kolejnych latach.
@@ -276,3 +364,62 @@ Kolejność prac:
 5. Zestawić dostępne raporty roczne CERT i źródła o BLIK, sprawdzając definicje, zakres i porównywalność.
 6. Sformułować wnioski wyłącznie w zakresie danych; oddzielić statystyki zbiorów od aktualnej oceny pojedynczego linku i od historycznych tez o BLIK.
 7. **Ewaluacja i testy regresji dla AI (LLM Evals):** przygotowany automatyczny zestaw testów w [test_llm_evals.py](../tests/integration/test_llm_evals.py) i [evaluate_ai_explain.py](../tools/evaluate_ai_explain.py). Testy offline sprawdzają sprzeczne twierdzenia i redakcję kodów; opcjonalne testy live uruchamiane przez `ANTISCAM_LLM_EVALS=1` weryfikują użycie narzędzia skanera, kontrolę wszystkich URL-i i zgodność statusu po zmianie modelu (np. z `qwen3.5` na nowszy).
+
+## Spis literatury
+
+1. Almeida, T. A., Hidalgo, J. M. G., Yamakami, A. (2011). *Contributions to the Study of SMS Spam Filtering: New Collection and Results*. Proceedings of the 11th ACM Symposium on Document Engineering, 259–262. https://doi.org/10.1145/2034697.2034742
+2. Dhamija, R., Tygar, J. D., Hearst, M. (2006). *Why Phishing Works*. Proceedings of the SIGCHI Conference on Human Factors in Computing Systems, 581–590. https://doi.org/10.1145/1124772.1124861
+3. Fette, I., Sadeh, N., Tomasic, A. (2007). *Learning to Detect Phishing Emails*. Proceedings of the 16th International Conference on World Wide Web, 649–656. https://doi.org/10.1145/1242572.1242660
+4. Mohammad, R. M., Thabtah, F., McCluskey, L. (2014). *Predicting Phishing Websites Based on Self-Structuring Neural Network*. Neural Computing and Applications, 25(2), 443–458. https://doi.org/10.1007/s00521-013-1490-z
+5. Mohammad, R. M., Thabtah, F., McCluskey, L. (2015). *Phishing Websites Features*. Technical report, University of Huddersfield.
+6. Mishra, S., Soni, D. (2020). *Smishing Detector: A Security Model to Detect Smishing Through SMS Content Analysis and URL Behavior Analysis*. Future Generation Computer Systems, 102, 1023–1033. https://doi.org/10.1016/j.future.2019.09.021
+7. Sonowal, G., Kuppusamy, K. S. (2020). *Smishing-Classifier: A Novel Framework for SMS Phishing Detection*. Information, 11(4), 197. https://doi.org/10.3390/info11040197
+8. Aleroud, A., Zhou, L. (2017). *Phishing Environments, Techniques, and Countermeasures: A Survey*. Computers & Security, 68, 160–196. https://doi.org/10.1016/j.cose.2017.04.006
+9. Hong, J. (2012). *The State of Phishing Attacks*. Communications of the ACM, 55(1), 74–81. https://doi.org/10.1145/2063176.2063197
+10. Basnet, R., Mukkamala, S., Sung, A. H. (2008). *Detection of Phishing Attacks: A Machine Learning Approach*. Studies in Computational Intelligence, 95, 373–383. https://doi.org/10.1007/978-3-540-85984-0_16
+11. Abu-Nimeh, S., Nappa, D., Wang, X., Nair, S. (2007). *A Comparison of Machine Learning Techniques for Phishing Detection*. Proceedings of the 2nd Annual eCrime Researchers Summit, 60–69. https://doi.org/10.1145/1299015.1299021
+12. Khonji, M., Iraqi, Y., Jones, A. (2013). *Phishing Detection: A Literature Survey*. IEEE Communications Surveys & Tutorials, 15(4), 2091–2121. https://doi.org/10.1109/SURV.2013.032213.00009
+13. Verma, R., Das, A. (2017). *What's in a URL: Fast Feature Extraction and Malicious URL Detection*. Proceedings of the 13th International Conference on Availability, Reliability and Security, 1–10. https://doi.org/10.1145/3098954.3098967
+14. Sahingoz, O. K., Buber, E., Demir, O., Diri, B. (2019). *Machine Learning Based Phishing Detection from URLs*. Expert Systems with Applications, 117, 345–357. https://doi.org/10.1016/j.eswa.2018.09.029
+15. Marchal, S., Francois, J., State, R., Engel, T. (2014). *PhishStorm: Detecting Phishing with Streaming Analytics*. IEEE Transactions on Network and Service Management, 11(4), 458–471. https://doi.org/10.1109/TNSM.2014.2377295
+16. Ma, J., Saul, L. K., Savage, S., Voelker, G. M. (2009). *Identifying Suspicious URLs: An Application of Large-Scale Online Learning*. Proceedings of the 26th International Conference on Machine Learning, 681–688. https://doi.org/10.1145/1553374.1553462
+17. Cova, M., Kruegel, C., Vigna, G. (2008). *There Is No Free Phish: An Analysis of “Free” and Live Phishing Kits*. Proceedings of the 2nd USENIX Workshop on Offensive Technologies.
+18. Purushothama, B. R., Lakshmi, P. S. (2022). *A Survey on Machine Learning Approaches for Phishing Detection*. Journal of Cyber Security and Mobility, 11(2), 189–220.
+19. Das, A., Baki, S., El Aassal, A., Verma, R., Dunbar, A. (2020). *SoK: A Comprehensive Reexamination of Phishing Research from the Security Perspective*. IEEE Communications Surveys & Tutorials, 22(1), 671–708. https://doi.org/10.1109/COMST.2019.2957750
+20. Baki, S., Verma, R., Mukherjee, A., Gnawali, O. (2017). *Scaling and Effectiveness of Email Masquerade Attacks: Exploiting Natural Language and Psychological Cues*. Proceedings of the 24th Network and Distributed System Security Symposium. https://doi.org/10.14722/ndss.2017.23417
+21. Jagatic, T. N., Johnson, N. A., Jakobsson, M., Menczer, F. (2007). *Social Phishing*. Communications of the ACM, 50(10), 94–100. https://doi.org/10.1145/1290958.1290968
+22. Kumaraguru, P., Sheng, S., Acquisti, A., Cranor, L. F., Hong, J. (2010). *Teaching Johnny Not to Fall for Phish*. ACM Transactions on Internet Technology, 10(2), Article 7. https://doi.org/10.1145/1754393.1754396
+23. Sheng, S., Holbrook, M., Kumaraguru, P., Cranor, L. F., Downs, J. (2010). *Who Falls for Phish? A Demographic Analysis of Phishing Susceptibility and Effectiveness of Interventions*. Proceedings of the SIGCHI Conference on Human Factors in Computing Systems, 373–382. https://doi.org/10.1145/1753326.1753383
+24. Wu, M., Miller, R. C., Garfinkel, S. L. (2006). *Do Security Toolbars Actually Prevent Phishing Attacks?* Proceedings of the SIGCHI Conference on Human Factors in Computing Systems, 601–610. https://doi.org/10.1145/1124772.1124863
+25. Egelman, S., Cranor, L. F., Hong, J. (2008). *You've Been Warned: An Empirical Study of the Effectiveness of Web Browser Phishing Warnings*. Proceedings of the SIGCHI Conference on Human Factors in Computing Systems, 1065–1074. https://doi.org/10.1145/1357054.1357219
+26. Acar, Y., Backes, M., Fahl, S., Kim, D., Mazurek, M. L., Stransky, C. (2016). *You Get Where You're Looking for: The Impact of Information Sources on Code Security*. Proceedings of the IEEE Symposium on Security and Privacy, 289–305. https://doi.org/10.1109/SP.2016.25
+27. Arp, D., Quiring, E., Pendlebury, F., Warnecke, A., Pierazzi, F., Wressnegger, C., Cavallaro, L., Rieck, K. (2022). *Dos and Don'ts of Machine Learning in Computer Security*. Proceedings of the USENIX Security Symposium, 3971–3988.
+
+## Appendix A: Materiał i dane
+
+- [uci_sms_spam_collection.csv](../data/uci_sms_spam_collection.csv) — 5 572 wiadomości SMS z etykietami `ham/spam`.
+- [uci_phishing_websites.csv](../data/uci_phishing_websites.csv) — 11 055 rekordów witryn i cech z etykietą `result`.
+- [uci_phiusiil_phishing_url.csv](../data/uci_phiusiil_phishing_url.csv) — 235 795 rekordów URL i cech z etykietą `label`.
+- [ceas_08.csv](../data/external/ceas_08.csv), [enron.csv](../data/external/enron.csv), [ling.csv](../data/external/ling.csv), [nazario.csv](../data/external/nazario.csv), [nazario_5.csv](../data/external/nazario_5.csv), [nigerian_5.csv](../data/external/nigerian_5.csv), [nigerian_fraud.csv](../data/external/nigerian_fraud.csv), [spamassassin.csv](../data/external/spamassassin.csv), [trec_05.csv](../data/external/trec_05.csv), [trec_06.csv](../data/external/trec_06.csv) i [trec_07.csv](../data/external/trec_07.csv) — korpusy wiadomości z odrębnymi definicjami i okresami.
+- [edgephish_balanced_urls.csv](../data/external/edgephish_balanced_urls.csv) — zbalansowany zbiór URL-i.
+
+Pliki są surowym materiałem projektu. Nie połączono ich automatycznie w jedną tabelę, ponieważ różnią się jednostkami, językami i definicjami klas.
+
+## Appendix B: Raporty i wyniki
+
+- [dataset_summary.csv](../reports/data-analysis/dataset_summary.csv) — rozmiar, duplikaty, braki i kolumna treści.
+- [column_profile.csv](../reports/data-analysis/column_profile.csv) — typy, kompletność i liczba unikalnych wartości.
+- [numeric_summary.csv](../reports/data-analysis/numeric_summary.csv) — statystyki zmiennych numerycznych.
+- [class_distribution.csv](../reports/data-analysis/class_distribution.csv) — liczebności i odsetki klas.
+- [phiusiil_logistic_regression.json](../reports/model-evaluation/phiusiil_logistic_regression.json) — konfiguracja, podział, macierz pomyłek i metryki regresji.
+
+## Appendix C: Skrypty i narzędzia
+
+- [fetch_datasets.py](../tools/fetch_datasets.py) — pobieranie i konwersja zbiorów publicznych.
+- [analyze_datasets.py](../tools/analyze_datasets.py) — profilowanie danych i generowanie raportów CSV.
+- [evaluate_phiusiil_logistic_regression.py](../tools/evaluate_phiusiil_logistic_regression.py) — odtworzenie pogrupowanej regresji logistycznej.
+- [evaluate_ai_explain.py](../tools/evaluate_ai_explain.py) — ewaluacja objaśnienia i odpowiedzi AI.
+- [import_reports_postgres.py](../tools/import_reports_postgres.py) — import raportów do środowiska PostgreSQL.
+- [check_postgres_api.ps1](../tools/check_postgres_api.ps1) — kontrola działania lokalnego API i PostgreSQL.
+- [run_postgres_demos.ps1](../tools/run_postgres_demos.ps1) — uruchomienie zestawu demo.
+- [api.py](../antiscam/api.py) — implementacja endpointów API projektu.

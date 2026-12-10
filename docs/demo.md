@@ -434,7 +434,8 @@ Ta część sprawdza statystyki opisowe CSV używanych w desk research. Nie ocen
 Zainstaluj opcjonalną zależność i wygeneruj raporty ponownie:
 
 ```powershell
-python -m pip install -e ".[analysis]"
+python -m pip install -e ".[datasets,analysis]"
+python tools/fetch_datasets.py --include-12-sources
 python tools/analyze_datasets.py
 ```
 
@@ -543,6 +544,128 @@ substytucje znaków, HTML/JS i izolację kolejnych żądań.
 ```powershell
 python -m pytest tests/integration/test_penetration.py -v
 ```
+
+## Dema 28–32: API z danymi PostgreSQL
+
+Po przygotowaniu bazy `antiscamdb` i imporcie danych według [instrukcji zbiorów danych](datasets.md#postgresql-i-przykłady-podejrzanych-wiadomości), uruchom API:
+
+```powershell
+uvicorn antiscam.api:app --reload
+```
+
+W drugim oknie PowerShell ustaw wspólny kontekst dla poniższych przykładów. `POST /scan` oraz `POST /ai/explain` dostaną tekst pobrany z rekordu, natomiast endpoint `GET .../{id}/explain` sam pobiera rekord z PostgreSQL:
+
+```powershell
+$apiUrl = "http://localhost:8000"
+$page = Invoke-RestMethod -Uri "$apiUrl/messages/suspicious?limit=5&offset=0"
+if (-not $page.items -or $page.items.Count -eq 0) {
+  throw "Brak zaimportowanych przykładów w PostgreSQL."
+}
+$sample = $page.items[0]
+```
+
+Zamiast wykonywać przykłady osobno, uruchom skrypt, który prezentuje wszystkie pięć dem i sprawdza zgodność wyników:
+
+```powershell
+.\tools\run_postgres_demos.ps1
+```
+
+Skrypt nie uruchamia API. Dla innego adresu podaj np. `-ApiUrl "http://localhost:8001"`; liczbę rekordów na stronie możesz zmienić parametrem `-Limit 10`.
+
+### Demo 28: Stronicowana lista wiadomości ze skanem
+
+```powershell
+$page.items | ForEach-Object {
+  [PSCustomObject]@{
+    id = $_.id
+    dataset = $_.source_dataset
+    label = $_.source_label
+    scan_status = $_.scan_result.status
+    risk_score = $_.scan_result.risk_score
+  }
+} | Format-Table
+```
+
+Wynik pokazuje rekordy z PostgreSQL wraz z wyliczonym przez API `scan_result`. Pobierz następną stronę, zmieniając `offset`:
+
+```powershell
+$nextPage = Invoke-RestMethod -Uri "$apiUrl/messages/suspicious?limit=5&offset=5"
+"Wszystkich rekordów: $($nextPage.total); ID następnej strony: $(($nextPage.items | ForEach-Object { $_.id }) -join ', ')"
+```
+
+### Demo 29: Etykieta zbioru a ocena skanera
+
+```powershell
+[PSCustomObject]@{
+  id = $sample.id
+  dataset = $sample.source_dataset
+  source_label = $sample.source_label
+  scanner_status = $sample.scan_result.status
+  risk_score = $sample.scan_result.risk_score
+}
+```
+
+`source_label` pochodzi z danych UCI, a `scanner_status` i `risk_score` są aktualną oceną AntiScam. To różne informacje; rozbieżność nie oznacza błędu importu.
+
+### Demo 30: Ponowne skanowanie wiadomości z bazy
+
+```powershell
+$scanBody = [System.Text.Encoding]::UTF8.GetBytes(
+  (@{ text = $sample.message } | ConvertTo-Json -Compress)
+)
+$scan = Invoke-RestMethod -Uri "$apiUrl/scan" `
+  -Method POST `
+  -ContentType "application/json; charset=utf-8" `
+  -Body $scanBody
+
+$scan | Select-Object status, risk_score, reasons
+```
+
+Wynik `/scan` powinien zgadzać się z polem `scan_result` tego samego elementu z listy.
+
+### Demo 31: Wyjaśnienie AI/NLP dla tekstu z bazy
+
+```powershell
+$explainBody = [System.Text.Encoding]::UTF8.GetBytes(
+  (@{ text = $sample.message } | ConvertTo-Json -Compress)
+)
+$report = Invoke-RestMethod -Uri "$apiUrl/ai/explain" `
+  -Method POST `
+  -ContentType "application/json; charset=utf-8" `
+  -Body $explainBody
+
+$report | Select-Object intent, emotion, scan_status, risk_score, blocked_after_scan, suggested_action
+```
+
+Endpoint otrzymuje tekst odczytany przez klienta z listy PostgreSQL i zwraca deterministyczne wyjaśnienie decyzji skanera.
+
+### Demo 32: Wyjaśnienie pobrane bezpośrednio po ID
+
+```powershell
+$storedReport = Invoke-RestMethod `
+  -Uri "$apiUrl/messages/suspicious/$($sample.id)/explain"
+
+[PSCustomObject]@{
+  id = $storedReport.id
+  dataset = $storedReport.source_dataset
+  source_label = $storedReport.source_label
+  scan_status = $storedReport.explanation.scan_status
+  risk_score = $storedReport.explanation.risk_score
+  blocked_after_scan = $storedReport.explanation.blocked_after_scan
+}
+```
+
+Ten endpoint sam pobiera wskazaną wiadomość z PostgreSQL i uruchamia ten sam przepływ wyjaśniania co `POST /ai/explain`.
+
+### Automatyczne sprawdzenie zgodności endpointów
+
+Skrypt kontrolny sprawdza, czy wynik skanowania i oba warianty wyjaśnienia są spójne dla przykładu z bazy:
+
+```powershell
+.\tools\check_postgres_api.ps1
+```
+
+Przy sukcesie wypisuje trzy wiersze `PASS`; przy błędzie kończy działanie z wyjątkiem. Dla API na innym adresie przekaż np. `-ApiUrl "http://localhost:8001"`. Przykłady pochodzą z publicznego zbioru SMS UCI, a nie ze zgłoszeń użytkowników.
 
 Dodatkowo przed wydaniem należy potwierdzić:
 

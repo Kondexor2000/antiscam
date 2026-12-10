@@ -88,9 +88,11 @@ python -m pytest
 python -m pytest tests/e2e
 ```
 
-Publiczne zbiory danych do analiz desk research są opisane w [docs/datasets.md](docs/datasets.md). Pobierzesz je do `data/` poleceniem `python tools/fetch_datasets.py` po instalacji dodatku `python -m pip install -e ".[datasets]"`.
+Publiczne zbiory danych do analiz desk research są opisane w [docs/datasets.md](docs/datasets.md). Trzy zbiory UCI pobierzesz poleceniem `python tools/fetch_datasets.py`. Dwanaście dodatkowych korpusów pobierzesz poleceniem `python tools/fetch_datasets.py --include-12-sources` po instalacji dodatku `python -m pip install -e ".[datasets]"`; surowe pliki są zapisywane lokalnie w `data/`.
 
 Analizę eksploracyjną plików CSV z `data/` uruchomisz po instalacji `python -m pip install -e ".[analysis]"` poleceniem `python tools/analyze_datasets.py`. Raporty zapisują się w `reports/data-analysis/`.
+
+Raporty i przykłady SMS oznaczone jako spam możesz zaimportować do PostgreSQL `antiscamdb` poleceniem `python tools/import_reports_postgres.py` (wymaga `python -m pip install -e ".[database]"` i zmiennej `ANTISCAM_DATABASE_URL`). `GET /messages/suspicious` zwraca stronicowaną listę przykładów z publicznego zbioru UCI SMS wraz z wynikiem `/scan`; `GET /messages/suspicious/{id}/explain` wyjaśnia pojedynczy przykład przez przepływ `/ai/explain`. Szczegóły konfiguracji znajdują się w [docs/datasets.md](docs/datasets.md).
 
 ## Docker i CI
 

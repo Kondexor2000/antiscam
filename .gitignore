@@ -1,4 +1,7 @@
 __pycache__
+.env
+.env.*
+!.env.example
 .pytest_cache
 .pdf_strings
 .pdf_texts
@@ -8,6 +11,7 @@ obj/
 data/*.sqlite
 data/*.sqlite-shm
 data/*.sqlite-wal
+data/external/
 data/antiscam-backup.key
 secure_backups/
 src/AntiScam.Blog.Api/data/
@@ -18,7 +22,11 @@ tools/*
 !tools/fetch_datasets.py
 !tools/evaluate_phiusiil_logistic_regression.py
 !tools/evaluate_ai_explain.py
+!tools/import_reports_postgres.py
+!tools/check_postgres_api.ps1
+!tools/run_postgres_demos.ps1
 !tools/generate-https-certificate.ps1
+!tools/check_postgres_api.ps1
 !tools/sync-readme-en.ps1
 certs/
 AI_antiscam/
