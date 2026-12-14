@@ -8,6 +8,86 @@ Dla SMS-ów i smishingu szczególnie istotne są krótka forma komunikatu, pilno
 
 W pracy problem potraktowano jako analizę desk research na publicznych danych. Celem nie jest ustalenie dokładnej częstości polskich oszustw ani ocena bezpieczeństwa konkretnej domeny w czasie rzeczywistym. Celem jest opis dostępnych danych, porównanie cech i etykiet, odtworzenie procedur statystycznych oraz ocena ograniczeń ich interpretacji. Analiza odnosi się do wybranych publikacji i zbiorów, a wyniki demonstrują metody statystyczne na materiałach projektu.
 
+## Jak czytać ten raport: wejście, przetwarzanie i wynik
+
+Niezależnie od wzoru czy metody, raport opisuje jeden całościowy przepływ projektu. Najpierw ustalamy granice: na wejściu otrzymujemy surowe dane albo treść jednej wiadomości; na wyjściu podajemy opis, statystykę, ocenę ryzyka lub odpowiedź ograniczoną do konkretnego źródła i zakresu. Nie przypisujemy temu wszystkim jednego znaczenia — nie każda liczba jest częstością oszustw, nie każdy wynik modelu jest prawdopodobieństwem faktycznego przestępstwa, a status `HIGH RISK` nie oznacza potwierdzonego włamania ani zablokowanej wiadomości.
+
+**Wejście projektu**
+
+- publiczne zbiory SMS, wiadomości i URL-i o różnych językach, okresach i definicjach klas,
+- zestawione raporty CERT, Policji i BLIK o różnych nazwach i jednostkach wskaźników,
+- tekst SMS-a i lista linków przesłane do lokalnego API,
+- pytanie zadane do indeksu raportów przez RAG.
+
+**Wyjście projektu**
+
+- liczebności, udziały, mediany i kwartyle opisujące konkretny zbiór,
+- wynik porównania klas lub korelacji wraz z wielkością efektu i ograniczeniem wnioskowania,
+- wynik modelu i macierz pomyłek dla jednego historycznego podziału danych,
+- status ryzyka, `risk_score`, listę `reasons` i redagowane pola BLIK,
+- odpowiedź RAG z odniesieniem do znalezionego fragmentu lub jawne stwierdzenie, że danych nie znaleziono,
+- rekomendację dalszej walidacji, a nie certyfikat bezpieczeństwa.
+
+Spójny schemat można zapisać krótko:
+
+```text
+[surowy rekord lub wiadomość]
+            ↓
+[wyczyść i zidentyfikować jednostkę oraz etykietę]
+            ↓
+[opisz, porównaj lub przekaż do skanera]
+            ↓
+[policz błąd i koszt decyzji]
+            ↓
+[zwróć wynik tylko dla tego zakresu]
+```
+
+### Cztery moduły projektu jako „czarne skrzynki”
+
+Zamiast analizować wzory jeden po drugim, można rozdzielić projekt na cztery operacje. Każda ma jedno wejście, jedną odpowiedzialność i jedno ograniczenie.
+
+| Moduł | Akcja — co robi | Wejście | Wyjście i główne ryzyko |
+| --- | --- | --- | --- |
+| 1. **Opisywać dane** | Weryfikuje i profiluje dane. `fetch_datasets.py` pobiera zbiory, `analyze_datasets.py` sprawdza rozmiar, braki i duplikaty, a raporty CSV zapisują rozkłady i statystyki. | Pliki publiczne i ich dokumentacja | Liczebność i zakres obserwacji. Ryzyko: różne języki, okresy i znaczenia etykiet mogą wyglądać jak jedna baza. |
+| 2. **Porównywać i testować** | Dobiera opisowe statystyki, korelację albo test między klasami. Moduł odpowiada na pytanie „jak dwie grupy się różnią?” i sprawdza wielkość tej różnicy. | Pojedyncza cecha i etykieta klasy | Mediana, kwartyle, rho, p-value lub wielkość efektu. Ryzyko: istotność przy 235 795 rekordach nie musi oznaczać dużego praktycznego wpływu. |
+| 3. **Modelować ryzyko** | Standaryzuje cechy i dopasowuje model. W projekcie jest to osobno regresja logistyczna na PhiUSIIL oraz bazowy klasyfikator wiadomości używany przez silnik. | Tabela cech lub znormalizowana treść SMS-a | Klasa i macierz pomyłek albo wynik 0–100. Ryzyko: wynik jednego podziału nie jest walidacją na polskich danych ani dowodem kalibracji. |
+| 4. **Wyjaśniać i ostrzegać** | Łączy wynik modelu z regułami BLIK, linków i kontekstu, przekazuje go przez API, a dla `/ai/explain` i RAG dodaje objaśnienie. | Treść użytkownika i istniejące raporty | Status ryzyka, powody i odpowiedź oparta na znalezionych danych. Ryzyko: agent może nadinterpretować wynik i opisać poradę jako wykonane działanie. |
+
+Analogicznie do kontroli bezpieczeństwa na lotnisku:
+
+1. **Kontrola dokumentów** sprawdza, jakie dane pochodzą z pasażera i czy są kompletne.
+2. **Porównanie sygnałów** sprawdza, czy wskazane cechy różnią się od znanej procedury.
+3. **Ocena** scala sygnały w decyzję, ale nie dowodzi przestępstwa.
+4. **Komunikat i eskalacja** przekazuje wynik personelowi wraz z przyczynami i poleceniem weryfikacji.
+
+Metafora pomaga zrozumieć kolejność, ale nie zastępuje metodologii: w projekcie wynik musi mieć źródło, etykietę i konkretną miarę błędu.
+
+### Jak dostosować objaśnienie do odbiorcy
+
+| Odbiorca | Czego się trzymać | Czego unikać |
+| --- | --- | --- |
+| **Biznes / klient** | Wartość ostrzeżenia, koszt fałszywego alarmu i przeoczenia, zakres danych oraz ryzyko wdrożenia. | Szczegółów macierzy, greckich symboli i obietnicy „skutecznego” bezpieczeństwa bez walidacji. |
+| **Programista / zespół inżynieryjny** | Typy wejść i wyjść, przepływ `normalization -> ML -> rules -> API`, kształt danych i kontrolę przecieków. | Głębokiego dowodu statystycznego, jeśli pierwszym celem jest implementacja i testowanie. |
+| **Zespół Data Science** | Założenia zbioru i testu, korektę wielu porównań, cechy standaryzowane, podział po domenie, kalibrację i metryki błędów. | Ogólników takich jak „model działa dobrze”; trzeba podać próg, klasę pozytywną i warunki walidacji. |
+
+### Przykład „dry run” na żywych danych i komunikacie
+
+Rozpatrzmy SMS skonstruowany na potrzeby testu:
+
+```text
+Pilnie potwierdź kod BLIK 123456: https://g00gle.com
+```
+
+Przejście przez moduły wygląda następująco:
+
+1. **Normalizacja i baza ML:** silnik usuwa część obfuskacji i przekazuje treść do `classify_message`. Bazowy model może zwrócić np. etykietę `scam` i wynik `72`, ale w raporcie nie traktujemy tego jako skalibrowanego prawdopodobieństwa oszustwa.
+2. **Reguła BLIK:** odczytuje sześciocyfrowy kod i może podnieść wynik co najmniej do 60, a następnie zastępuje kod ciągiem `[REDACTED]`.
+3. **Analiza linku:** adres `g00gle.com` może zostać zaklasyfikowany jako podejrzana podobizna domeny zaufanej i podnieść wynik co najmniej do 90.
+4. **Reguły kontekstu i intencji:** słowa „pilnie”, prośba o kod i link zwiększają wynik, a wszystkie powody trafiają do pola `reasons`.
+5. **Etykieta i odpowiedź:** wynik zostaje ograniczony do 100 i sklasyfikowany jako `HIGH RISK`; `/scan` zwraca status i powody, natomiast `/ai/explain` może dodatkowo wygenerować opis. Żadne z tych działań nie wykonuje transakcji ani nie blokuje wysłania wiadomości.
+
+Warto porównać ten przykład z rzeczywistym modelowaniem statystycznym: regresja logistyczna na PhiUSIIL nie otrzymuje treści „pilnie potwierdź kod”, lecz cechy takie jak długość URL, długość domeny i `IsHTTPS`. Przy klasie phishingowej jako pozytywnej jednorazowy test osiągnął 1 241 fałszywie negatywnych i 9 fałszywie pozytywnych. Wysoce dodatni wynik metryki jednego korpusu nie przekłada się bezpośrednio na bezpieczeństwo tego pojedynczego SMS-a i nie zastępuje walidacji na danych polskich.
+
 ## Materiał i metody
 
 ### Materiał
