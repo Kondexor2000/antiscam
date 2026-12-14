@@ -269,6 +269,8 @@ Samo wyszukiwanie podciągu `blik` dało 14 trafień w PhiUSIIL, ale były to ko
 
 Wniosek jest ograniczony do tych trzech lokalnych zbiorów: nie zawierają one jawnych wzmianek o BLIK jako systemie płatności ani osobnej etykiety ryzyka BLIK. Nie dowodzi to, że ryzyko nie istnieje w danych publicznych ogółem — w raporcie wskazano już [ostrzeżenie Policji z 2020 r. o wyłudzeniach kodów BLIK](https://policja.pl/pol/aktualnosci/189192,Uwaga-na-oszustow-wyludzajacych-kody-BLIK.html). Ten przykład dokumentuje istnienie opisywanych przypadków, ale nie mierzy ich częstości.
 
+W dodatkowym sprawdzeniu bieżących danych PostgreSQL przez API (`GET /messages/suspicious`, 14.12.2026) lista zawierała **642 publiczne przykłady SMS** ze zbioru `uci_sms_spam_collection.csv`. Wśród nich nie znaleziono jako całej treści żadnej z czterech sprawdzonych wiadomości testowych z prośbą o pilny BLIK, linkiem `g00gle.com` lub obfuskacją słowa BLIK; porównanie nie rozróżniało wielkości liter. Wynik dotyczy wyłącznie rekordów udostępnianych przez ten endpoint, a nie wszystkich tabel ani danych w bazie PostgreSQL. Procedurę sprawdzenia opisuje [Demo 33](demo.md#demo-33-czy-wiadomości-są-w-publicznych-danych-postgresql).
+
 ## Raport z wyników demo RAG 22–26
 
 Przytoczone odpowiedzi zawierają oznaki błędnego wyświetlania polskich znaków, np. `fragmentÃ³w` i `Å¹rÃ³dÅo`. To wygląda na niezgodne dekodowanie UTF-8, ale sam wklejony tekst nie rozstrzyga, czy błąd powstał w odpowiedzi API, odczycie w PowerShell czy kopiowaniu. Przed oceną jakości językowej modelu należy porównać surową odpowiedź HTTP z tekstem wyświetlonym w terminalu.

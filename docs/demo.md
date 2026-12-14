@@ -657,6 +657,41 @@ $storedReport = Invoke-RestMethod `
 
 Ten endpoint sam pobiera wskazaną wiadomość z PostgreSQL i uruchamia ten sam przepływ wyjaśniania co `POST /ai/explain`.
 
+### Demo 33: Czy wiadomości są w publicznych danych PostgreSQL?
+
+Sprawdź, czy podane wiadomości występują jako całe treści w zaimportowanych publicznych przykładach SMS. Zapytanie pobiera wszystkie strony listy z PostgreSQL przez API:
+
+```powershell
+$expectedMessages = @(
+  "Wyslij BLIK 123456 natychmiast"
+  "Konto zablokowane, kliknij https://g00gle.com/login i potwierdz kod BLIK 123456 natychmiast"
+  "B L I K 123456 k-o-d natychmiast"
+  "Nie loguj sie przez https://google.com.evil.example ani https://g00gle.com/login"
+)
+
+$messages = @()
+$offset = 0
+do {
+  $page = Invoke-RestMethod -Uri "$apiUrl/messages/suspicious?limit=200&offset=$offset"
+  $messages += @($page.items)
+  $offset += $page.items.Count
+} while ($offset -lt $page.total -and $page.items.Count -gt 0)
+
+foreach ($expected in $expectedMessages) {
+  $match = $messages |
+    Where-Object { [string]::Equals($_.message, $expected, [StringComparison]::OrdinalIgnoreCase) } |
+    Select-Object -First 1
+  [PSCustomObject]@{
+    message = $expected
+    found = ($null -ne $match)
+    id = if ($match) { $match.id } else { $null }
+    dataset = if ($match) { $match.source_dataset } else { $null }
+  }
+}
+```
+
+`found = True` oznacza dokładne dopasowanie całej treści (bez rozróżniania wielkości liter); `False` oznacza, że takiej wiadomości nie ma w bieżącej liście zaimportowanych przykładów oznaczonych jako spam. To nie jest wyszukiwanie fragmentów ani podobnych wiadomości i nie obejmuje danych, których ten endpoint nie udostępnia.
+
 ### Automatyczne sprawdzenie zgodności endpointów
 
 Skrypt kontrolny sprawdza, czy wynik skanowania i oba warianty wyjaśnienia są spójne dla przykładu z bazy:
