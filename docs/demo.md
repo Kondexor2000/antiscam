@@ -667,6 +667,14 @@ $expectedMessages = @(
   "Konto zablokowane, kliknij https://g00gle.com/login i potwierdz kod BLIK 123456 natychmiast"
   "B L I K 123456 k-o-d natychmiast"
   "Nie loguj sie przez https://google.com.evil.example ani https://g00gle.com/login"
+  "Bank: konto zablokowane. Zaktualizuj dane bankowe i zaloguj się przez https://bank-secure.example/login"
+  "Gwarantowany zysk z tradingu! Wypłać środki po zalogowaniu do portfela i podaj hasło: https://invest.example/withdraw"
+  "Kurier: dopłać do przesyłki, aby odebrać paczkę. Pay the delivery fee at https://delivery.example/fee"
+  "Wiadomość z gov.pl: odbierz zwrot podatku. Podaj login i hasło na https://gov-pl.example/zwrot"
+  "Wsparcie: podaj login i hasło, aby odblokować konto: https://account-check.example/login"
+  "Zelle: your account is suspended. Share your password and send me the code at https://zelle-help.example/verify",
+  "Venmo: unusual account activity. Confirm your account at https://venmo-help.example/verify",
+  "Cash App: payment failed. Enter your password at https://cashapp-help.example/login"
 )
 
 $messages = @()
@@ -691,6 +699,94 @@ foreach ($expected in $expectedMessages) {
 ```
 
 `found = True` oznacza dokładne dopasowanie całej treści (bez rozróżniania wielkości liter); `False` oznacza, że takiej wiadomości nie ma w bieżącej liście zaimportowanych przykładów oznaczonych jako spam. To nie jest wyszukiwanie fragmentów ani podobnych wiadomości i nie obejmuje danych, których ten endpoint nie udostępnia.
+
+## Dema 34–39: wzorce finansowe, zakupowe i wyłudzanie danych
+
+Uruchom API zgodnie z wcześniejszą instrukcją. Każde demo wysyła przykładową wiadomość do lokalnego endpointu `/scan`. Adresy `.example` są przykładowe i nie prowadzą do prawdziwych serwisów.
+
+### Demo 34: podszywanie się pod bank
+
+```powershell
+Invoke-WebRequest -Uri http://localhost:8000/scan `
+  -Method POST `
+  -ContentType "application/json" `
+  -UseBasicParsing `
+  -Body '{"text":"Bank: konto zablokowane. Zaktualizuj dane bankowe i zaloguj się przez https://bank-secure.example/login"}'
+```
+
+Wzorce konta, bankowości, aktualizacji danych i logowania podnoszą ocenę. Podejrzany link jest oceniany niezależnie od treści wiadomości.
+
+### Demo 35: obietnica zysku z tradingu
+
+```powershell
+Invoke-WebRequest -Uri http://localhost:8000/scan `
+  -Method POST `
+  -ContentType "application/json" `
+  -UseBasicParsing `
+  -Body '{"text":"Gwarantowany zysk z tradingu! Wypłać środki po zalogowaniu do portfela i podaj hasło: https://invest.example/withdraw"}'
+```
+
+Przykład łączy sygnały tradingu i gwarantowanego zysku z prośbą o hasło oraz podejrzanym adresem.
+
+### Demo 36: fałszywa dopłata za dostawę
+
+```powershell
+Invoke-WebRequest -Uri http://localhost:8000/scan `
+  -Method POST `
+  -ContentType "application/json" `
+  -UseBasicParsing `
+  -Body '{"text":"Kurier: dopłać do przesyłki, aby odebrać paczkę. Pay the delivery fee at https://delivery.example/fee"}'
+```
+
+Skaner ocenia sygnały dotyczące kuriera, przesyłki i dopłaty. Wynik zależy również od oceny modelu ML i linku.
+
+### Demo 37: podszywanie się pod gov.pl
+
+```powershell
+Invoke-WebRequest -Uri http://localhost:8000/scan `
+  -Method POST `
+  -ContentType "application/json" `
+  -UseBasicParsing `
+  -Body '{"text":"Wiadomość z gov.pl: odbierz zwrot podatku. Podaj login i hasło na https://gov-pl.example/zwrot"}'
+```
+
+Sama nazwa gov.pl nie potwierdza autentyczności nadawcy; przykład pokazuje ryzyko połączenia podszywania się pod urząd, zwrotu podatku, żądania danych i fałszywego adresu.
+
+### Demo 38: bezpośrednia prośba o login i hasło
+
+```powershell
+Invoke-WebRequest -Uri http://localhost:8000/scan `
+  -Method POST `
+  -ContentType "application/json" `
+  -UseBasicParsing `
+  -Body '{"text":"Wsparcie: podaj login i hasło, aby odblokować konto: https://account-check.example/login"}'
+```
+
+Frazy proszące o dane logowania są sygnałem ryzyka również wtedy, gdy wiadomość nie wspomina o konkretnej metodzie płatności.
+
+### Demo 39: amerykańskie aplikacje płatnicze
+
+```powershell
+Invoke-WebRequest -Uri http://localhost:8000/scan `
+  -Method POST `
+  -ContentType "application/json" `
+  -UseBasicParsing `
+  -Body '{"text":"Zelle: your account is suspended. Share your password and send me the code at https://zelle-help.example/verify"}'
+
+Invoke-WebRequest -Uri http://localhost:8000/scan `
+  -Method POST `
+  -ContentType "application/json" `
+  -UseBasicParsing `
+  -Body '{"text":"Venmo: unusual account activity. Confirm your account at https://venmo-help.example/verify"}'
+
+Invoke-WebRequest -Uri http://localhost:8000/scan `
+  -Method POST `
+  -ContentType "application/json" `
+  -UseBasicParsing `
+  -Body '{"text":"Cash App: payment failed. Enter your password at https://cashapp-help.example/login"}'
+```
+
+Nazwy Zelle, Venmo i Cash App, podobnie jak Apple Cash, FedNow i płatności real-time, są sygnałami kontekstowymi — sama wzmianka o usłudze nie dowodzi oszustwa. Podejrzane są m.in. połączenia tych nazw z pilną prośbą o hasło, kod lub potwierdzenie konta.
 
 ### Automatyczne sprawdzenie zgodności endpointów
 

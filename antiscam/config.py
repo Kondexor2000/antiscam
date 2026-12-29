@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from .patterns import KEYWORD_WEIGHTS, SAFE_SIGNALS, INTENT_SIGNALS
 
 
 @dataclass
@@ -18,38 +19,11 @@ class Settings:
 
     url_pattern: str = r"https?://(?:[-\w.]|(?:%[\da-fA-F]{2}))+[^\s]*"
 
-    keyword_weights: dict = field(default_factory=lambda: {
-        "blik": 10,
-        "kod": 5,
-        "przelew": 7,
-        "pożycz": 8,
-        "szybko": 4,
-        "pilnie": 6,
-        "natychmiast": 6,
-        "wyślij": 5,
-        "potwierdź": 5,
-        "bank": 3,
-        "konto": 3,
-        "zablokowane": 7,
-        "hasło": 5
-    })
+    keyword_weights: dict = field(default_factory=lambda: dict(KEYWORD_WEIGHTS))
 
-    safe_signals: list[str] = field(default_factory=lambda: [
-        "dziękuję",
-        "spotkanie",
-        "normalnie",
-        "ok",
-        "cześć",
-        "hej"
-    ])
+    safe_signals: list[str] = field(default_factory=lambda: list(SAFE_SIGNALS))
 
-    intent_signals: list[str] = field(default_factory=lambda: [
-        "ostatnia szansa",
-        "konto zablokowane",
-        "natychmiast",
-        "kliknij teraz",
-        "potwierdź dane"
-    ])
+    intent_signals: list[str] = field(default_factory=lambda: list(INTENT_SIGNALS))
 
 
 settings = Settings()

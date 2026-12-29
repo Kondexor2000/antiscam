@@ -46,6 +46,14 @@ class TestScoreKeywords:
         score2, _ = score_keywords(text2)
         assert score2 > score1
 
+    def test_score_keywords_financial_and_payment_services(self):
+        """Test financial and US instant-payment terms are scored."""
+        score, reason = score_keywords(
+            "Zelle payment from my trading account"
+        )
+        assert score > 0
+        assert reason is not None
+
 
 class TestScoreSafeContext:
     """Test safe context scoring functionality."""
@@ -106,6 +114,12 @@ class TestScoreIntent:
         text = "kliknij natychmiast"
         score, reason = score_intent(text)
         assert score == 10
+
+    def test_score_intent_password_request(self):
+        """Test a direct request for credentials is flagged."""
+        score, reason = score_intent("enter your password to unlock account")
+        assert score == 10
+        assert "Scam intent detected" in reason
 
 
 class TestScoreBlik:
