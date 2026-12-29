@@ -50,6 +50,60 @@ class TestScanEndpoint:
         data = response.json()
         assert data["status"] == "HIGH RISK"
 
+    def test_scan_saves_risky_message(self, client, monkeypatch):
+        saved_messages = []
+        monkeypatch.setattr("antiscam.database.is_message_accepted", lambda text: False)
+        monkeypatch.setattr(
+            "antiscam.database.save_suspicious_message",
+            lambda text, status: saved_messages.append((text, status)),
+        )
+
+        response = client.post(
+            "/scan",
+            json={"text": "BLIK 123456 wyślij kod natychmiast potwierdź!"}
+        )
+
+        assert response.status_code == 200
+        assert saved_messages == [
+            ("BLIK 123456 wyślij kod natychmiast potwierdź!", "HIGH RISK")
+        ]
+
+    def test_scan_accepted_message_is_low_risk_without_changing_score(self, client, monkeypatch):
+        monkeypatch.setattr(
+            "antiscam.database.is_message_accepted",
+            lambda text: True,
+        )
+        monkeypatch.setattr(
+            "antiscam.database.save_suspicious_message",
+            lambda text, status: pytest.fail("accepted message must not be saved"),
+        )
+        monkeypatch.setattr(
+            "antiscam.api.calculate_risk",
+            lambda text: {"status": "HIGH RISK", "risk_score": 92, "reasons": [], "safe_links": [], "risky_links": []},
+        )
+
+        response = client.post("/scan", json={"text": "approved message"})
+
+        assert response.status_code == 200
+        assert response.json()["status"] == "LOW RISK"
+        assert response.json()["risk_score"] == 92
+        assert response.json()["is_accepted"] is True
+
+    def test_scan_does_not_save_low_risk_message(self, client, monkeypatch):
+        saved_messages = []
+        monkeypatch.setattr(
+            "antiscam.database.save_suspicious_message",
+            lambda text, status: saved_messages.append((text, status)),
+        )
+
+        response = client.post(
+            "/scan",
+            json={"text": "Cześć, spotkamy się normalnie o trzeciej."}
+        )
+
+        assert response.status_code == 200
+        assert saved_messages == []
+
     def test_scan_deobfuscates_blik_message(self, client):
         """Test scan endpoint normalizes obfuscated BLIK wording."""
         response = client.post(
@@ -218,7 +272,13 @@ class TestEndpointIntegration:
 class TestAiExplainEndpoint:
     """Test endpoint that explains practical AI assistance."""
 
-    def test_ai_explain_returns_actionable_report(self, client):
+    def test_ai_explain_returns_actionable_report(self, client, monkeypatch):
+        saved_messages = []
+        monkeypatch.setattr("antiscam.database.is_message_accepted", lambda text: False)
+        monkeypatch.setattr(
+            "antiscam.database.save_suspicious_message",
+            lambda text, status: saved_messages.append((text, status)),
+        )
         response = client.post(
             "/ai/explain",
             json={"text": "Boję się, Bank Polska chce kod BLIK 123456 pilnie"}
@@ -231,11 +291,87 @@ class TestAiExplainEndpoint:
         assert data["scan_status"] == "HIGH RISK"
         assert data["risk_score"] >= 80
         assert data["blocked_after_scan"] is True
+        assert data["is_accepted"] is False
         assert "blocked" in data["block_explanation"]
         assert data["scan_reasons"]
         assert data["scam_similarity"] > 0
         assert "suggested_action" in data
         assert "Bank Polska" in data["named_entities"]
+        assert saved_messages == [
+            ("Boję się, Bank Polska chce kod BLIK 123456 pilnie", "HIGH RISK")
+        ]
+
+    def test_ai_explain_marks_accepted_message_as_low_risk(self, client, monkeypatch):
+        from antiscam.ai import AiAssistanceReport
+
+        report = AiAssistanceReport(
+            purpose="explanation",
+            intent="report_scam",
+            emotion="neutral",
+            suggested_action="Do not share codes.",
+            scan_status="HIGH RISK",
+            risk_score=91,
+            blocked_after_scan=True,
+            block_explanation="Sending was blocked.",
+            scan_reasons=["BLIK"],
+            extracted_terms=[],
+            named_entities=[],
+            scam_similarity=0.5,
+            what_ai_makes_easier=[],
+        )
+        monkeypatch.setattr("antiscam.api.explain_ai_assistance", lambda text: report)
+        monkeypatch.setattr("antiscam.database.is_message_accepted", lambda text: True)
+        monkeypatch.setattr(
+            "antiscam.database.save_suspicious_message",
+            lambda text, status: pytest.fail("accepted message must not be saved"),
+        )
+
+        response = client.post("/ai/explain", json={"text": "approved message"})
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["scan_status"] == "LOW RISK"
+        assert data["risk_score"] == 91
+        assert data["blocked_after_scan"] is False
+        assert data["is_accepted"] is True
+        assert "accepted by an administrator" in data["block_explanation"]
+
+    def test_accepted_message_in_list_is_low_risk(self, client, monkeypatch):
+        message = {
+            "id": 5,
+            "source_dataset": "api_submissions",
+            "source_label": "HIGH RISK",
+            "message": "approved message",
+            "is_accepted": True,
+            "imported_at": "2026-12-29T00:00:00Z",
+        }
+        monkeypatch.setattr(
+            "antiscam.database.list_suspicious_messages",
+            lambda limit, offset: {
+                "total": 1,
+                "limit": limit,
+                "offset": offset,
+                "items": [message.copy()],
+            },
+        )
+        monkeypatch.setattr(
+            "antiscam.api.calculate_risk",
+            lambda text: {
+                "status": "HIGH RISK",
+                "risk_score": 90,
+                "reasons": [],
+                "safe_links": [],
+                "risky_links": [],
+            },
+        )
+
+        response = client.get("/messages/suspicious")
+
+        assert response.status_code == 200
+        scan_result = response.json()["items"][0]["scan_result"]
+        assert scan_result["status"] == "LOW RISK"
+        assert scan_result["risk_score"] == 90
+        assert scan_result["is_accepted"] is True
 
 
 class TestReportsEndpoints:

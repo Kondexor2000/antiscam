@@ -83,7 +83,7 @@ Raporty CSV powstaną w `reports/data-analysis/`: podsumowanie zbiorów, profil 
 
 ## PostgreSQL i przykłady podejrzanych wiadomości
 
-Raporty agregujące z `reports/` nie zawierają treści wiadomości. Importer zapisuje cztery raporty CSV i raport ewaluacji JSON do schematu `antiscam_import` w bazie `antiscamdb`. Osobno pobiera oznaczone jako `spam` wiadomości z publicznego `uci_sms_spam_collection.csv` do tabeli `antiscam_import.suspicious_messages`. Są to przykłady ze zbioru badawczego, a nie zgłoszenia użytkowników. API udostępnia je stronicowaną listą `GET /messages/suspicious`.
+Raporty agregujące z `reports/` nie zawierają treści wiadomości. Importer zapisuje cztery raporty CSV i raport ewaluacji JSON do schematu `antiscam_import` w bazie `antiscamdb`. Osobno pobiera oznaczone jako `spam` wiadomości z publicznego `uci_sms_spam_collection.csv` do tabeli `antiscam_import.suspicious_messages`. Ryzykowne wiadomości wysłane do `POST /scan` lub `POST /ai/explain` są również zapisywane w tej tabeli jako `api_submissions` (etykieta `MEDIUM RISK` lub `HIGH RISK`); dokładna treść już obecna w tabeli nie jest dodawana ponownie. Zapis obejmuje treść wiadomości użytkownika. Kolumna `is_accepted` służy administratorowi do akceptowania treści, np. `UPDATE antiscam_import.suspicious_messages SET is_accepted = TRUE WHERE message = 'dokładna treść wiadomości';`. Dla zaakceptowanej wiadomości API zwraca `LOW RISK`, zachowując pierwotny `risk_score`, i nie dodaje jej ponownie jako ryzykownej. API udostępnia rekordy stronicowaną listą `GET /messages/suspicious`.
 
 Utwórz bazę (jeśli jeszcze nie istnieje), zainstaluj opcjonalne zależności bazy i zapisz połączenie w pliku `.env` w katalogu `outputs/antiscam`. Plik jest ignorowany przez Git:
 
@@ -102,10 +102,16 @@ uvicorn antiscam.api:app --reload
 Invoke-RestMethod -Uri "http://localhost:8000/messages/suspicious?limit=20&offset=0"
 ```
 
+Jeśli tabela `antiscam_import.suspicious_messages` była już utworzona wcześniej, dodaj flagę akceptacji bez ponownego importowania danych:
+
+```powershell
+psql -U postgres -d antiscamdb -c "ALTER TABLE antiscam_import.suspicious_messages ADD COLUMN IF NOT EXISTS is_accepted BOOLEAN NOT NULL DEFAULT FALSE;"
+```
+
 Skrypt PowerShell sprawdzający zgodność listy z `/scan` i `/ai/explain` uruchamiaj bezpośrednio, nie przez Pythona:
 
 ```powershell
 .\tools\check_postgres_api.ps1
 ```
 
-Importer odświeża własne tabele w `antiscam_import`; nie usuwa innych schematów ani tabel. Lista zawiera źródło, etykietę, treść oraz bieżący wynik lokalnego `/scan` dla każdego przykładu. Endpoint `/messages/suspicious/{id}/explain` uruchamia dla pojedynczej pozycji ten sam przepływ wyjaśniania co `/ai/explain`, na żądanie. Etykieta ze zbioru i wynik skanera są oddzielnymi informacjami; rozbieżności nie są automatycznie rozstrzygane. Endpointy wymagają działającego PostgreSQL i wykonania importu; bez nich zwracają HTTP 503.
+Importer odświeża własne tabele w `antiscam_import`; nie usuwa innych schematów ani tabel. Lista zawiera źródło, etykietę, treść oraz bieżący wynik lokalnego `/scan` dla każdego przykładu. Endpoint `/messages/suspicious/{id}/explain` uruchamia dla pojedynczej pozycji ten sam przepływ wyjaśniania co `/ai/explain`, na żądanie. Etykieta ze zbioru i wynik skanera są oddzielnymi informacjami; rozbieżności nie są automatycznie rozstrzygane. Wywołania `/scan` i `/ai/explain` dla wiadomości ryzykownych wymagają działającego PostgreSQL i wykonania importu; w przypadku problemu z zapisem zwracają HTTP 503.

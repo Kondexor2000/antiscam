@@ -117,9 +117,14 @@ def _import_suspicious_sms(connection: psycopg.Connection[Any]) -> int:
                source_dataset TEXT NOT NULL,
                source_label TEXT NOT NULL,
                message TEXT NOT NULL,
+               is_accepted BOOLEAN NOT NULL DEFAULT FALSE,
                imported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
                UNIQUE (source_dataset, message)
            )"""
+    )
+    connection.execute(
+        """ALTER TABLE antiscam_import.suspicious_messages
+           ADD COLUMN IF NOT EXISTS is_accepted BOOLEAN NOT NULL DEFAULT FALSE"""
     )
     connection.execute("DELETE FROM antiscam_import.suspicious_messages WHERE source_dataset = %s", (SMS_DATASET.name,))
     suspicious_by_message: dict[str, tuple[str, str, str]] = {}

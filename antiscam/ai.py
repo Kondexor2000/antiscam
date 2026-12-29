@@ -179,6 +179,7 @@ class AiAssistanceReport:
     what_ai_makes_easier: list[str]
     agent_used: bool = False
     agent_explanation: str | None = None
+    is_accepted: bool = False
 
 
 @dataclass(frozen=True)

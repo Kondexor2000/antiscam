@@ -158,11 +158,14 @@ def test_ai_explain_smoke_preserves_scan_contract(
         return agent_explanation
 
     monkeypatch.setattr(agent, "run_explanation_agent", fake_agent)
+    monkeypatch.setattr("antiscam.database.is_message_accepted", lambda message: False)
+    monkeypatch.setattr("antiscam.database.save_suspicious_message", lambda message, status: True)
 
     report = explain_ai_message(Message(text=text))
 
     assert report.scan_status == expected_status
     assert report.blocked_after_scan is (expected_status != "LOW RISK")
+    assert report.is_accepted is False
     assert report.agent_used is (agent_explanation is not None)
     assert report.agent_explanation == agent_explanation
     assert "123456" not in " ".join(report.scan_reasons)

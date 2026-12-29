@@ -1,9 +1,9 @@
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 from fastapi import FastAPI, HTTPException, Query
 from .models import Message, ReportQuestion
 from .engine import calculate_risk
-from .ai import explain_ai_assistance
+from .ai import AiAssistanceReport, explain_ai_assistance
 from .reports_rag import (
     OllamaError,
     ReportIndexModelMismatch,
@@ -22,12 +22,63 @@ def home():
 
 @app.post("/scan")
 def scan_message(msg: Message):
-    return calculate_risk(msg.text)
+    result = calculate_risk(msg.text)
+    accepted = _check_and_save_risky_message(msg.text, result["status"])
+    if accepted:
+        result["status"] = "LOW RISK"
+    result["is_accepted"] = accepted
+    return result
 
 
 @app.post("/ai/explain")
 def explain_ai_message(msg: Message):
-    return explain_ai_assistance(msg.text)
+    report = explain_ai_assistance(msg.text)
+    accepted = _check_and_save_risky_message(msg.text, report.scan_status)
+    return _format_explanation(report, accepted)
+
+
+def _check_and_save_risky_message(text: str, status: str) -> bool:
+    if status == "LOW RISK":
+        return False
+
+    try:
+        from .database import is_message_accepted, save_suspicious_message
+        import psycopg
+    except ImportError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Install the optional database dependency with pip install -e \".[database]\".",
+        ) from error
+
+    try:
+        if is_message_accepted(text):
+            return True
+        save_suspicious_message(text, status)
+        return False
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except psycopg.Error as error:
+        raise HTTPException(
+            status_code=503,
+            detail="PostgreSQL is unavailable or not initialized. Run the report import script first.",
+        ) from error
+
+
+def _format_explanation(
+    report: AiAssistanceReport, accepted: bool
+) -> AiAssistanceReport:
+    if accepted:
+        return replace(
+            report,
+            scan_status="LOW RISK",
+            blocked_after_scan=False,
+            block_explanation=(
+                "This message was accepted by an administrator. The calculated risk score "
+                "and scan reasons are preserved."
+            ),
+            is_accepted=True,
+        )
+    return replace(report, is_accepted=False)
 
 
 @app.get("/messages/suspicious")
@@ -48,7 +99,12 @@ def list_suspicious_messages(
     try:
         result = fetch_messages(limit=limit, offset=offset)
         for item in result["items"]:
-            item["scan_result"] = calculate_risk(item["message"])
+            scan_result = calculate_risk(item["message"])
+            accepted = item["is_accepted"]
+            if accepted:
+                scan_result["status"] = "LOW RISK"
+            scan_result["is_accepted"] = accepted
+            item["scan_result"] = scan_result
         return result
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
@@ -79,7 +135,12 @@ def explain_suspicious_message(message_id: int):
             "id": item["id"],
             "source_dataset": item["source_dataset"],
             "source_label": item["source_label"],
-            "explanation": asdict(explain_ai_assistance(item["message"])),
+            "explanation": asdict(
+                _format_explanation(
+                    explain_ai_assistance(item["message"]),
+                    item["is_accepted"],
+                )
+            ),
         }
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error

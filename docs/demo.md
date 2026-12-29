@@ -132,6 +132,7 @@ Invoke-WebRequest -Uri http://localhost:8000/ai/explain `
 ```
 
 Oczekiwany wynik: raport AI/NLP z `blocked_after_scan`, `block_explanation`, `scan_reasons` i zaleceniem bezpiecznej reakcji.
+Jeśli `/scan` lub `/ai/explain` oznaczy wiadomość jako `MEDIUM RISK` lub `HIGH RISK`, API automatycznie zapisze ją w PostgreSQL jako `api_submissions`, chyba że identyczna treść już tam istnieje. Zapis wymaga konfiguracji PostgreSQL opisanej w [instrukcji zbiorów danych](datasets.md#postgresql-i-przykłady-podejrzanych-wiadomości).
 
 ## Demo 15: Ollama RAG dla raportów
 
@@ -572,6 +573,12 @@ Zamiast wykonywać przykłady osobno, uruchom skrypt, który prezentuje wszystki
 
 Skrypt nie uruchamia API. Dla innego adresu podaj np. `-ApiUrl "http://localhost:8001"`; liczbę rekordów na stronie możesz zmienić parametrem `-Limit 10`.
 
+Aby wyświetlić wszystkie podejrzane wiadomości zapisane w PostgreSQL (w tym `api_submissions`), uruchom:
+
+```powershell
+.\tools\show_suspicious_messages.ps1 -ApiUrl "http://localhost:8001"
+```
+
 ### Demo 28: Stronicowana lista wiadomości ze skanem
 
 ```powershell
@@ -677,16 +684,25 @@ $expectedMessages = @(
   "Cash App: payment failed. Enter your password at https://cashapp-help.example/login"
 )
 
+function Invoke-AntiScamUtf8Get {
+  param([Parameter(Mandatory)][string]$Uri)
+
+  $response = Invoke-WebRequest -Uri $Uri -UseBasicParsing
+  $json = [System.Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray())
+  ConvertFrom-Json -InputObject $json
+}
+
 $messages = @()
 $offset = 0
 do {
-  $page = Invoke-RestMethod -Uri "$apiUrl/messages/suspicious?limit=200&offset=$offset"
+  $page = Invoke-AntiScamUtf8Get -Uri "$apiUrl/messages/suspicious?limit=200&offset=$offset"
   $messages += @($page.items)
   $offset += $page.items.Count
 } while ($offset -lt $page.total -and $page.items.Count -gt 0)
 
 foreach ($expected in $expectedMessages) {
   $match = $messages |
+    Where-Object { $_.source_dataset -eq "uci_sms_spam_collection.csv" } |
     Where-Object { [string]::Equals($_.message, $expected, [StringComparison]::OrdinalIgnoreCase) } |
     Select-Object -First 1
   [PSCustomObject]@{
@@ -698,7 +714,15 @@ foreach ($expected in $expectedMessages) {
 }
 ```
 
-`found = True` oznacza dokładne dopasowanie całej treści (bez rozróżniania wielkości liter); `False` oznacza, że takiej wiadomości nie ma w bieżącej liście zaimportowanych przykładów oznaczonych jako spam. To nie jest wyszukiwanie fragmentów ani podobnych wiadomości i nie obejmuje danych, których ten endpoint nie udostępnia.
+`found = True` oznacza dokładne dopasowanie całej treści (bez rozróżniania wielkości liter) w publicznym zbiorze `uci_sms_spam_collection.csv`; `False` oznacza, że takiej wiadomości tam nie ma. Rekordy `api_submissions` są pomijane. To nie jest wyszukiwanie fragmentów ani podobnych wiadomości.
+
+### Demo 33a: Automatyczny zapis ryzykownych wiadomości
+
+Skrypt samodzielnie wysyła te same wiadomości testowe do `/scan`, a następnie sprawdza listę PostgreSQL przez API. Wiadomości `MEDIUM RISK`/`HIGH RISK`, które nie zostały zaakceptowane przez administratora, powinny znaleźć się w bazie. Wiadomości `LOW RISK` i zaakceptowane są wyłączone z automatycznego zapisu. Uruchomienie może dopisać ryzykowne wiadomości do `api_submissions`.
+
+```powershell
+.\tools\run_demo_33a.ps1 -ApiUrl "http://localhost:8001"
+```
 
 ## Dema 34–39: wzorce finansowe, zakupowe i wyłudzanie danych
 
@@ -787,6 +811,14 @@ Invoke-WebRequest -Uri http://localhost:8000/scan `
 ```
 
 Nazwy Zelle, Venmo i Cash App, podobnie jak Apple Cash, FedNow i płatności real-time, są sygnałami kontekstowymi — sama wzmianka o usłudze nie dowodzi oszustwa. Podejrzane są m.in. połączenia tych nazw z pilną prośbą o hasło, kod lub potwierdzenie konta.
+
+### Automatyzacja dem 10–14 i 34–39
+
+Skrypt rozpoczyna od sprawdzenia bezpiecznej wiadomości (`LOW RISK`), a następnie wysyła przykłady z dem 10–14 i 34–39. Weryfikuje status, zakres wyniku i powody `/scan` oraz wymagane pola raportu `/ai/explain`. Uruchomienie może dodać niezaakceptowane wiadomości `MEDIUM RISK`/`HIGH RISK` do `api_submissions`; identyczne treści nie są dublowane.
+
+```powershell
+.\tools\run_demos_10_14_34_39.ps1 -ApiUrl "http://localhost:8001"
+```
 
 ### Automatyczne sprawdzenie zgodności endpointów
 

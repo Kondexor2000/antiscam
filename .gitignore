@@ -28,6 +28,9 @@ tools/*
 !tools/generate-https-certificate.ps1
 !tools/check_postgres_api.ps1
 !tools/sync-readme-en.ps1
+!tools/run_demo_33a.ps1
+!tools/show_suspicious_messages.ps1
+!tools/run_demos_10_14_34_39.ps1
 certs/
 AI_antiscam/
 pdf_strings/
